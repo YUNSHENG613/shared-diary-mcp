@@ -16,6 +16,7 @@ class DiaryTools:
         actor_id: str,
         body: str,
         occurred_at: str | None = None,
+        diary_day: str | None = None,
         visibility: str = "shared",
         audience: list[str] | None = None,
         challenge_question: str | None = None,
@@ -27,6 +28,7 @@ class DiaryTools:
             actor_id,
             body,
             occurred_at=occurred_at,
+            diary_day=diary_day,
             visibility=visibility,  # type: ignore[arg-type]
             audience=audience or (),
             challenge_question=challenge_question,
@@ -57,6 +59,7 @@ class DiaryTools:
         limit: int = 20,
         before: str | None = None,
         after: str | None = None,
+        query: str | None = None,
     ) -> dict[str, Any]:
         return {
             "entries": self.store.list_timeline(
@@ -64,6 +67,7 @@ class DiaryTools:
                 limit=limit,
                 before=before,
                 after=after,
+                query=query,
             )
         }
 
@@ -79,6 +83,16 @@ class DiaryTools:
 
     def reply_to_entry(self, actor_id: str, entry_id: str, body: str) -> dict[str, Any]:
         return {"saved": True, "reply": self.store.reply_to_entry(entry_id, actor_id, body)}
+
+    def edit_reply(self, actor_id: str, reply_id: str, body: str) -> dict[str, Any]:
+        return {
+            "saved": True,
+            "reply": self.store.edit_reply(reply_id, actor_id, body),
+        }
+
+    def delete_reply(self, actor_id: str, reply_id: str) -> dict[str, Any]:
+        self.store.delete_reply(reply_id, actor_id)
+        return {"deleted": True, "reply_id": reply_id}
 
     def get_unread_replies(self, actor_id: str) -> dict[str, Any]:
         return {"replies": self.store.get_unread_replies(actor_id)}

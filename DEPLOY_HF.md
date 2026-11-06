@@ -63,13 +63,13 @@ https://你的-space-子域名.hf.space/setup/<DIARY_ADMIN_KEY>/
 
 ## 更新已有 Space
 
-升级 `0.2.0` 前建议先从日记网页导出一份备份。本次升级不需要手动迁移数据库；参与者显示名字、旧日记、回应和访问钥匙都继续保存在原数据库中。
+升级 `0.3.0` 前建议先从日记网页导出一份备份。本次升级会自动补齐日记归属日期和回应编辑时间，不需要手动迁移数据库；参与者显示名字、旧日记、回应和访问钥匙都继续保存在原数据库中。
 
 1. 确认原来的 Storage Bucket 仍挂载在 `/data`，且 `DIARY_DB_PATH` 仍指向 `/data/shared-diary.sqlite3`。
 2. 若 Space 连接了 Git 仓库，合并或拉取本仓库最新版本后重新部署；若之前是手动上传，则至少替换 `app.py`、`requirements.txt`、`pyproject.toml` 和整个 `src/` 目录。
 3. 保留原来的 Variables、Secrets 和 Storage Bucket，不要重新生成 `DIARY_ADMIN_KEY`，也不要删除数据库文件。
 4. 等待 Space 完成重建并恢复 Running。
-5. 打开 `https://你的-space-子域名.hf.space/health`，确认返回内容中的 `version` 为 `0.2.0`。
+5. 打开 `https://你的-space-子域名.hf.space/health`，确认返回内容中的 `version` 为 `0.3.0`。
 6. 重新打开管理页即可使用“改名字”；原日记网页会自动出现作者筛选按钮。原有日记网页地址和 MCP 地址无需重新连接。
 
 如果 `/health` 仍显示旧版本，说明 Space 尚未用新源码完成重建；如果日记变成空白，先检查 Storage Bucket 是否仍挂载、`DIARY_DB_PATH` 是否仍指向原数据库，不要在空白实例中重新创建同名参与者。

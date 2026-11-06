@@ -149,6 +149,21 @@ class DiaryStoreTests(unittest.TestCase):
         self.assertEqual(self.store.mark_replies_read("assistant", [reply["id"]]), 1)
         self.assertEqual(self.store.get_unread_replies("assistant"), [])
 
+    def test_only_reply_author_can_edit_and_delete_reply(self) -> None:
+        entry = self.store.write_entry("human", "留一条回应。")
+        reply = self.store.reply_to_entry(entry["id"], "assistant", "原回应")
+
+        edited = self.store.edit_reply(reply["id"], "assistant", "修改后的回应")
+        self.assertEqual(edited["body"], "修改后的回应")
+        self.assertNotEqual(edited["updated_at"], edited["created_at"])
+        with self.assertRaises(PermissionDenied):
+            self.store.edit_reply(reply["id"], "human", "偷偷修改")
+        with self.assertRaises(PermissionDenied):
+            self.store.delete_reply(reply["id"], "human")
+
+        self.store.delete_reply(reply["id"], "assistant")
+        self.assertEqual(self.store.list_replies(entry["id"], "human"), [])
+
     def test_other_participants_entries_have_persistent_unread_state(self) -> None:
         entry = self.store.write_entry("assistant", "这是一篇尚未阅读的新日记。")
         self.assertTrue(self.store.read_entry(entry["id"], "human")["unread"])
@@ -211,6 +226,33 @@ class DiaryStoreTests(unittest.TestCase):
             [earlier["id"], later["id"]],
         )
 
+    def test_diary_day_backdates_page_without_faking_written_time(self) -> None:
+        entry = self.store.write_entry(
+            "assistant",
+            "凌晨补写昨天。",
+            diary_day="2026-10-25",
+        )
+
+        self.assertEqual(entry["diary_day"], "2026-10-25")
+        self.assertEqual(entry["local_day"], "2026-10-25")
+        self.assertEqual(
+            [item["id"] for item in self.store.list_day("human", "2026-10-25")],
+            [entry["id"]],
+        )
+        self.assertNotEqual(entry["occurred_at"], "2026-10-25T15:58:00.000000+00:00")
+
+    def test_timeline_keyword_search_respects_visibility(self) -> None:
+        visible = self.store.write_entry("assistant", "今天看见一只雷霆猫。")
+        self.store.write_entry(
+            "assistant",
+            "私人雷霆猫。",
+            visibility="private",
+        )
+        self.store.write_entry("companion", "今天看见一只小狗。")
+
+        found = self.store.list_timeline("human", query="雷霆猫")
+        self.assertEqual([item["id"] for item in found], [visible["id"]])
+
     def test_reopening_database_repairs_old_mixed_offset_timestamp(self) -> None:
         with tempfile.TemporaryDirectory() as tempdir:
             path = Path(tempdir) / "diary.sqlite3"
@@ -219,7 +261,7 @@ class DiaryStoreTests(unittest.TestCase):
             entry = store.write_entry("human", "旧数据")
             with store.db:
                 store.db.execute(
-                    "UPDATE entries SET occurred_at = ? WHERE id = ?",
+                    "UPDATE entries SET occurred_at = ?, diary_day = NULL WHERE id = ?",
                     ("2026-07-17T03:21:00+08:00", entry["id"]),
                 )
             store.close()

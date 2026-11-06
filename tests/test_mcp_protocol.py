@@ -95,7 +95,7 @@ class StatelessMCPProtocolTests(unittest.TestCase):
             },
         )
         self.assertEqual(initialized["result"]["serverInfo"]["name"], "Shared Diary")
-        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.2.0")
+        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.3.0")
 
         notification = mcp_server.handle_mcp_message(
             self.actor,
@@ -105,11 +105,19 @@ class StatelessMCPProtocolTests(unittest.TestCase):
 
         listed = self.post(2, "tools/list")
         names = {tool["name"] for tool in listed["result"]["tools"]}
-        self.assertEqual(len(names), 10)
+        self.assertEqual(len(names), 12)
         self.assertIn("write_entry", names)
         self.assertIn("read_recent", names)
         self.assertIn("edit_entry", names)
         self.assertIn("delete_entry", names)
+        self.assertIn("edit_reply", names)
+        self.assertIn("delete_reply", names)
+
+        write_tool = next(
+            tool for tool in listed["result"]["tools"] if tool["name"] == "write_entry"
+        )
+        self.assertIn("diary_day", write_tool["inputSchema"]["properties"])
+        self.assertIn("never invent", write_tool["inputSchema"]["properties"]["occurred_at"]["description"])
 
         written = self.post(
             3,
@@ -143,8 +151,36 @@ class StatelessMCPProtocolTests(unittest.TestCase):
             "已经修改",
         )
 
-        deleted = self.post(
+        replied = self.post(
             6,
+            "tools/call",
+            {
+                "name": "reply_to_entry",
+                "arguments": {"entry_id": entry_id, "body": "原回应"},
+            },
+        )
+        reply_id = replied["result"]["structuredContent"]["reply"]["id"]
+        edited_reply = self.post(
+            7,
+            "tools/call",
+            {
+                "name": "edit_reply",
+                "arguments": {"reply_id": reply_id, "body": "新回应"},
+            },
+        )
+        self.assertEqual(
+            edited_reply["result"]["structuredContent"]["reply"]["body"],
+            "新回应",
+        )
+        deleted_reply = self.post(
+            8,
+            "tools/call",
+            {"name": "delete_reply", "arguments": {"reply_id": reply_id}},
+        )
+        self.assertTrue(deleted_reply["result"]["structuredContent"]["deleted"])
+
+        deleted = self.post(
+            9,
             "tools/call",
             {"name": "delete_entry", "arguments": {"entry_id": entry_id}},
         )

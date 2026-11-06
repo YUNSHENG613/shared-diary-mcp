@@ -1,0 +1,7 @@
+{
+  "name": "shared-diary-mcp-preview",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/preview.mjs"
+  }
+}

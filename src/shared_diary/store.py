@@ -170,7 +170,50 @@ class DiaryStore:
             """
         )
         self._normalize_existing_occurred_at()
+        self._migrate_schema()
         self.db.commit()
+
+    def _column_names(self, table: str) -> set[str]:
+        return {
+            str(row["name"])
+            for row in self.db.execute(f"PRAGMA table_info({table})").fetchall()
+        }
+
+    def _migrate_schema(self) -> None:
+        """Add backward-compatible fields without replacing the user's database."""
+        entry_columns = self._column_names("entries")
+        if "diary_day" not in entry_columns:
+            self.db.execute("ALTER TABLE entries ADD COLUMN diary_day TEXT")
+
+        reply_columns = self._column_names("replies")
+        if "updated_at" not in reply_columns:
+            self.db.execute("ALTER TABLE replies ADD COLUMN updated_at TEXT")
+
+        rows = self.db.execute(
+            "SELECT id, occurred_at FROM entries WHERE diary_day IS NULL OR diary_day = ''"
+        ).fetchall()
+        for row in rows:
+            try:
+                diary_day = self.local_day(str(row["occurred_at"]))
+            except DiaryError:
+                continue
+            self.db.execute(
+                "UPDATE entries SET diary_day = ? WHERE id = ?",
+                (diary_day, row["id"]),
+            )
+
+        self.db.execute(
+            "UPDATE replies SET updated_at = created_at "
+            "WHERE updated_at IS NULL OR updated_at = ''"
+        )
+        self.db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_entries_diary_day "
+            "ON entries(diary_day, created_at)"
+        )
+        self.db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_entries_author_diary_day "
+            "ON entries(author_id, diary_day, created_at)"
+        )
 
     def _normalize_timestamp(self, value: str) -> str:
         """Store all event times in one comparable UTC representation."""
@@ -211,6 +254,17 @@ class DiaryStore:
         return datetime.fromisoformat(normalized).astimezone(
             self.local_timezone
         ).date().isoformat()
+
+    @staticmethod
+    def _normalize_day(value: str) -> str:
+        text_value = value.strip()
+        try:
+            parsed = date.fromisoformat(text_value)
+        except ValueError as exc:
+            raise DiaryError("diary_day must use YYYY-MM-DD") from exc
+        if parsed.isoformat() != text_value:
+            raise DiaryError("diary_day must use YYYY-MM-DD")
+        return text_value
 
     def _local_day_bounds(self, day: str) -> tuple[str, str]:
         try:
@@ -340,6 +394,7 @@ class DiaryStore:
         body: str,
         *,
         occurred_at: str | None = None,
+        diary_day: str | None = None,
         visibility: Visibility = "shared",
         audience: Iterable[str] = (),
         challenge_question: str | None = None,
@@ -373,20 +428,26 @@ class DiaryStore:
         entry_id = uuid.uuid4().hex
         created_at = utc_now()
         occurred_at = self._normalize_timestamp(occurred_at or created_at)
+        diary_day = (
+            self._normalize_day(diary_day)
+            if diary_day is not None
+            else self.local_day(occurred_at)
+        )
         with self.db:
             self.db.execute(
                 """
                 INSERT INTO entries(
-                    id, author_id, body, occurred_at, created_at, updated_at,
+                    id, author_id, body, occurred_at, diary_day, created_at, updated_at,
                     visibility, audience_json, challenge_question, challenge_hint,
                     preview, answer_salt, answer_hashes_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     entry_id,
                     author_id,
                     text,
                     occurred_at,
+                    diary_day,
                     created_at,
                     created_at,
                     visibility,
@@ -511,9 +572,10 @@ class DiaryStore:
         before: str | None = None,
         after: str | None = None,
         author_id: str | None = None,
+        query: str | None = None,
     ) -> list[dict[str, Any]]:
         self._require_participant(participant_id)
-        limit = max(1, min(200, int(limit)))
+        limit = max(1, min(1000, int(limit)))
         clauses: list[str] = []
         params: list[Any] = []
         if author_id:
@@ -526,9 +588,15 @@ class DiaryStore:
         if after:
             clauses.append("occurred_at > ?")
             params.append(self._normalize_timestamp(after))
+        search_text = (query or "").strip()
+        if search_text:
+            clauses.append("(body LIKE ? OR COALESCE(preview, '') LIKE ?)")
+            pattern = f"%{search_text}%"
+            params.extend((pattern, pattern))
         where = "WHERE " + " AND ".join(clauses) if clauses else ""
         rows = self.db.execute(
-            f"SELECT * FROM entries {where} ORDER BY occurred_at DESC, created_at DESC LIMIT ?",
+            f"SELECT * FROM entries {where} "
+            "ORDER BY diary_day DESC, created_at DESC, id DESC LIMIT ?",
             (*params, limit),
         ).fetchall()
         visible: list[dict[str, Any]] = []
@@ -543,14 +611,14 @@ class DiaryStore:
     def list_day(self, participant_id: str, day: str) -> list[dict[str, Any]]:
         """Read one YYYY-MM-DD page in chronological order."""
         self._require_participant(participant_id)
-        start, end = self._local_day_bounds(day)
+        day = self._normalize_day(day)
         rows = self.db.execute(
             """
             SELECT * FROM entries
-            WHERE occurred_at >= ? AND occurred_at < ?
-            ORDER BY occurred_at, created_at
+            WHERE diary_day = ?
+            ORDER BY created_at, id
             """,
-            (start, end),
+            (day,),
         ).fetchall()
         visible: list[dict[str, Any]] = []
         for row in rows:
@@ -585,7 +653,7 @@ class DiaryStore:
         viewer = dict(self._require_participant(participant_id))
         participants = self.list_participants()
         rows = self.db.execute(
-            "SELECT * FROM entries ORDER BY occurred_at, created_at, id"
+            "SELECT * FROM entries ORDER BY diary_day, created_at, id"
         ).fetchall()
         entries: list[dict[str, Any]] = []
         for row in rows:
@@ -623,8 +691,9 @@ class DiaryStore:
         created_at = utc_now()
         with self.db:
             self.db.execute(
-                "INSERT INTO replies(id, entry_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
-                (reply_id, entry_id, author_id, text, created_at),
+                "INSERT INTO replies(id, entry_id, author_id, body, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (reply_id, entry_id, author_id, text, created_at, created_at),
             )
         return {
             "id": reply_id,
@@ -632,7 +701,42 @@ class DiaryStore:
             "author_id": author_id,
             "body": text,
             "created_at": created_at,
+            "updated_at": created_at,
         }
+
+    @synchronized
+    def edit_reply(self, reply_id: str, participant_id: str, body: str) -> dict[str, Any]:
+        self._require_participant(participant_id)
+        row = self.db.execute("SELECT * FROM replies WHERE id = ?", (reply_id,)).fetchone()
+        if row is None:
+            raise NotFound("reply not found")
+        if row["author_id"] != participant_id:
+            raise PermissionDenied("only the reply author can edit this reply")
+        text = body.strip()
+        if not text:
+            raise DiaryError("reply body cannot be empty")
+        updated_at = utc_now()
+        with self.db:
+            self.db.execute(
+                "UPDATE replies SET body = ?, updated_at = ? WHERE id = ?",
+                (text, updated_at, reply_id),
+            )
+        return dict(
+            self.db.execute("SELECT * FROM replies WHERE id = ?", (reply_id,)).fetchone()
+        )
+
+    @synchronized
+    def delete_reply(self, reply_id: str, participant_id: str) -> None:
+        self._require_participant(participant_id)
+        row = self.db.execute(
+            "SELECT author_id FROM replies WHERE id = ?", (reply_id,)
+        ).fetchone()
+        if row is None:
+            raise NotFound("reply not found")
+        if row["author_id"] != participant_id:
+            raise PermissionDenied("only the reply author can delete this reply")
+        with self.db:
+            self.db.execute("DELETE FROM replies WHERE id = ?", (reply_id,))
 
     @synchronized
     def list_replies(self, entry_id: str, participant_id: str) -> list[dict[str, Any]]:
@@ -740,7 +844,8 @@ class DiaryStore:
             "id": row["id"],
             "author_id": row["author_id"],
             "occurred_at": row["occurred_at"],
-            "local_day": self.local_day(row["occurred_at"]),
+            "diary_day": row["diary_day"],
+            "local_day": row["diary_day"] or self.local_day(row["occurred_at"]),
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
             "visibility": row["visibility"],

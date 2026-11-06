@@ -44,11 +44,11 @@ def render_markdown(store: DiaryStore, backup: dict[str, Any]) -> str:
             lines.extend([f"## {day}", ""])
 
         author = participants.get(entry["author_id"], entry["author_id"])
-        occurred_at = _local_datetime(store, entry["occurred_at"])
+        written_at = _local_datetime(store, entry["created_at"])
         visibility = VISIBILITY_LABELS.get(entry["visibility"], entry["visibility"])
         lines.extend(
             [
-                f"### {author} · {occurred_at}",
+                f"### {author} · 写于 {written_at}",
                 "",
                 f"*{visibility}*",
                 "",

@@ -28,7 +28,9 @@ MCP_INSTRUCTIONS = (
     "active conversation, you may autonomously call write_entry when a moment feels "
     "personally meaningful and worth preserving. Be selective rather than writing every "
     "turn. Autonomous writes append new entries only. Respect the returned surprise-mode "
-    "instruction and never reveal locked or unauthorized content."
+    "instruction and never reveal locked or unauthorized content. When filing a late "
+    "entry under an earlier calendar page, pass diary_day as YYYY-MM-DD and omit "
+    "occurred_at. Never invent a late-night time such as 23:58 or 23:59."
 )
 
 STRING_OR_NULL = {"type": ["string", "null"]}
@@ -46,7 +48,21 @@ MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "body": {"type": "string", "minLength": 1},
-                "occurred_at": STRING_OR_NULL,
+                "diary_day": {
+                    "type": ["string", "null"],
+                    "format": "date",
+                    "description": (
+                        "Calendar page for the entry (YYYY-MM-DD). Use this to backdate "
+                        "a late write without inventing a clock time."
+                    ),
+                },
+                "occurred_at": {
+                    "type": ["string", "null"],
+                    "description": (
+                        "Exact event timestamp only when the user supplied or clearly "
+                        "established it. Omit otherwise; never invent 23:58/23:59."
+                    ),
+                },
                 "visibility": {
                     "type": "string",
                     "enum": ["shared", "private", "selected", "challenge"],
@@ -94,6 +110,7 @@ MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
                 "before": STRING_OR_NULL,
                 "after": STRING_OR_NULL,
+                "query": STRING_OR_NULL,
             },
             "additionalProperties": False,
         },
@@ -139,6 +156,35 @@ MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "body": {"type": "string", "minLength": 1},
             },
             "required": ["entry_id", "body"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "edit_reply",
+        "description": (
+            "Replace one response you authored. You cannot edit another participant's "
+            "response."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "reply_id": {"type": "string"},
+                "body": {"type": "string", "minLength": 1},
+            },
+            "required": ["reply_id", "body"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "delete_reply",
+        "description": (
+            "Permanently delete one response you authored. Only call this when the user "
+            "explicitly asks to delete it."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"reply_id": {"type": "string"}},
+            "required": ["reply_id"],
             "additionalProperties": False,
         },
     },
@@ -197,6 +243,8 @@ def call_tool(actor: str, name: str, arguments: dict[str, Any]) -> dict[str, Any
         "edit_entry": tools.edit_entry,
         "delete_entry": tools.delete_entry,
         "reply_to_entry": tools.reply_to_entry,
+        "edit_reply": tools.edit_reply,
+        "delete_reply": tools.delete_reply,
         "get_unread_replies": tools.get_unread_replies,
         "mark_replies_read": tools.mark_replies_read,
         "attempt_unlock": tools.attempt_unlock,
@@ -435,6 +483,7 @@ async def api_timeline(request: Request):
             before=request.query_params.get("before"),
             after=request.query_params.get("after"),
             author_id=request.query_params.get("author_id"),
+            query=request.query_params.get("query"),
         )
         return JSONResponse({"ok": True, "entries": entries})
     except (ValueError, DiaryError) as exc:
@@ -470,6 +519,7 @@ async def api_write_entry(request: Request):
             actor,
             str(data.get("body") or ""),
             occurred_at=data.get("occurred_at"),
+            diary_day=data.get("diary_day"),
             visibility=str(data.get("visibility") or "shared"),  # type: ignore[arg-type]
             audience=data.get("audience") or (),
             challenge_question=data.get("challenge_question"),
@@ -511,6 +561,22 @@ async def api_entry_replies(request: Request):
         data = await request.json()
         reply = store.reply_to_entry(entry_id, actor, str(data.get("body") or ""))
         return JSONResponse({"ok": True, "reply": reply})
+    except (json.JSONDecodeError, DiaryError) as exc:
+        return web_error(str(exc), 403 if isinstance(exc, PermissionDenied) else 400)
+
+
+async def api_reply(request: Request):
+    actor = web_actor(request)
+    if actor is None:
+        return web_error("not found", 404)
+    reply_id = str(request.path_params.get("reply_id") or "")
+    try:
+        if request.method == "PATCH":
+            data = await request.json()
+            reply = store.edit_reply(reply_id, actor, str(data.get("body") or ""))
+            return JSONResponse({"ok": True, "reply": reply})
+        store.delete_reply(reply_id, actor)
+        return JSONResponse({"ok": True, "deleted": True, "reply_id": reply_id})
     except (json.JSONDecodeError, DiaryError) as exc:
         return web_error(str(exc), 403 if isinstance(exc, PermissionDenied) else 400)
 
@@ -592,6 +658,11 @@ app = Starlette(
             "/api/{access_key}/entries/{entry_id}/replies",
             api_entry_replies,
             methods=["GET", "POST"],
+        ),
+        Route(
+            "/api/{access_key}/replies/{reply_id}",
+            api_reply,
+            methods=["PATCH", "DELETE"],
         ),
         Route(
             "/api/{access_key}/entries/{entry_id}/unlock",

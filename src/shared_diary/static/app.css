@@ -107,6 +107,8 @@ button { font: 700 .9rem/1 system-ui, sans-serif; cursor: pointer; }
 .timeline-section { padding: 56px 0 80px; }
 .timeline-heading { margin-bottom: 22px; }
 .timeline-actions { display: flex; align-items: center; gap: 16px; }
+.timeline-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: end; margin: 0 0 18px; }
+.timeline-search input { min-width: 0; }
 .author-filters { display: flex; gap: 8px; margin: -4px 0 24px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
 .author-filter { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; color: var(--ink); background: color-mix(in srgb, var(--paper) 80%, white 20%); }
 .author-filter.active { color: var(--paper); background: var(--accent); border-color: var(--accent); }
@@ -137,9 +139,15 @@ button { font: 700 .9rem/1 system-ui, sans-serif; cursor: pointer; }
 .reply { margin-left: clamp(8px, 5vw, 38px); padding: 14px 16px; background: var(--reply); border-left: 3px solid var(--accent-soft); border-radius: 4px 12px 12px 4px; }
 .reply p { margin-bottom: 0; white-space: pre-wrap; line-height: 1.7; }
 .reply small { display: block; color: var(--muted); margin-bottom: 6px; }
+.reply-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+.reply-actions .text-button { padding: 2px 0; font-size: .78rem; }
+.reply-editor textarea { margin-top: 8px; background: color-mix(in srgb, var(--paper) 35%, transparent); }
+.reply-editor-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 6px; }
+.reply-editor-actions .muted { margin-right: auto; font-size: .78rem; }
 .reply-row { margin-top: 16px; }
 .reply-row textarea { margin-top: 0; }
 .empty-state { text-align: center; color: var(--muted); padding: 60px 12px; }
+.load-more-row { display: flex; justify-content: center; padding-top: 24px; }
 
 .theme-dialog { width: min(540px, calc(100% - 28px)); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
 .theme-dialog::backdrop { background: rgba(25,25,22,.42); backdrop-filter: blur(3px); }
@@ -154,4 +162,6 @@ button { font: 700 .9rem/1 system-ui, sans-serif; cursor: pointer; }
   .composer-actions { align-items: flex-end; }
   .timeline-heading { align-items: flex-end; }
   .timeline-actions { flex-direction: column; align-items: flex-end; gap: 0; }
+  .timeline-search { grid-template-columns: minmax(0, 1fr) auto; }
+  .timeline-search #clearSearchButton { grid-column: 2; }
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>共同日记</title>
-  <link rel="stylesheet" href="assets/app.css?v=10">
+  <link rel="stylesheet" href="assets/app.css?v=11">
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -23,6 +23,10 @@
       <div class="section-heading">
         <h2>写下这一刻</h2>
         <span class="ink-mark">✦</span>
+      </div>
+      <div id="continuationContext" class="continuation-context hidden">
+        <span id="continuationLabel"></span>
+        <button id="cancelContinuation" class="text-button" type="button">取消接续</button>
       </div>
       <textarea id="entryBody" rows="5" placeholder="不用标题，也不用分类。想写什么就写什么。"></textarea>
       <div class="composer-grid">
@@ -59,10 +63,12 @@
           <h2>沿着时间往回翻</h2>
         </div>
         <div class="timeline-actions">
+          <button id="memoryButton" class="text-button" type="button" aria-haspopup="dialog">翻一页旧日记</button>
           <button id="exportButton" class="text-button">导出备份</button>
           <button id="refreshButton" class="text-button">重新翻阅</button>
         </div>
       </div>
+      <p id="memoryStatus" class="muted" role="status"></p>
       <div class="timeline-search" role="search">
         <input id="searchInput" type="search" placeholder="在日记正文里找一找……" aria-label="搜索日记正文">
         <button id="searchButton" class="text-button" type="button">搜索</button>
@@ -76,6 +82,14 @@
       </div>
     </section>
   </main>
+
+  <dialog id="entryDialog" class="entry-dialog" aria-labelledby="openPageDay">
+    <div class="section-heading">
+      <h2 id="openPageDay"></h2>
+      <form method="dialog"><button class="icon-button" aria-label="合上这一页">×</button></form>
+    </div>
+    <div id="openPageContent"></div>
+  </dialog>
 
   <dialog id="themeDialog" class="theme-dialog">
     <form method="dialog">
@@ -124,6 +138,7 @@
         <p class="unlock-status muted"></p>
       </div>
       <div class="entry-body"></div>
+      <div class="entry-links"></div>
       <div class="edit-entry-row hidden">
         <textarea class="edit-entry-input" rows="5"></textarea>
         <div class="edit-entry-actions">
@@ -136,10 +151,11 @@
       <div class="reply-row hidden">
         <textarea class="reply-input" rows="2" placeholder="回应这一页……"></textarea>
         <button class="reply-button text-button">留下回应</button>
+        <button class="continue-entry-button text-button" type="button">给这页写后来</button>
       </div>
     </article>
   </template>
 
-  <script src="assets/app.js?v=10" defer></script>
+  <script src="assets/app.js?v=11" defer></script>
 </body>
 </html>

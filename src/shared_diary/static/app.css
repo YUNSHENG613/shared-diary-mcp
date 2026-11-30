@@ -127,6 +127,15 @@ button { font: 700 .9rem/1 system-ui, sans-serif; cursor: pointer; }
 .entry-time { color: var(--muted); font-size: .78rem; }
 .visibility-badge { color: var(--muted); font: 600 .72rem/1 system-ui, sans-serif; }
 .entry-body { margin-top: 20px; white-space: pre-wrap; line-height: 1.95; }
+.entry-links, .continuation-context { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
+.entry-links:not(:empty), .continuation-context { margin-top: 14px; }
+.continuation-context { color: var(--muted); }
+.continue-entry-button { margin-left: 14px; }
+#memoryStatus:empty { display: none; }
+.entry-dialog { width: min(680px, calc(100% - 28px)); max-height: 85vh; padding: 18px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+.entry-dialog::backdrop { background: rgba(25,25,22,.42); }
+.entry-dialog .section-heading { margin-bottom: 14px; }
+.entry-dialog .entry { box-shadow: none; }
 .edit-entry-row { margin-top: 20px; }
 .edit-entry-row textarea { margin-top: 0; }
 .edit-entry-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 10px; }

@@ -10,6 +10,7 @@ let state = {
   pageSize: 40,
   limit: 40,
   hasMore: false,
+  continuesEntryId: null,
 };
 
 const presets = {
@@ -199,7 +200,47 @@ async function loadReplies(entry, root) {
   }
 }
 
-function renderEntry(entry) {
+function showPage(entry) {
+  const dialog = document.querySelector('#entryDialog');
+  document.querySelector('#openPageDay').textContent = formatDiaryDay(entry.local_day);
+  document.querySelector('#openPageContent').replaceChildren(renderEntry(entry, true));
+  if (!dialog.open) dialog.showModal();
+}
+
+function setContinuation(entry) {
+  state.continuesEntryId = entry?.id ?? null;
+  document.querySelector('#continuationContext').classList.toggle('hidden', !entry);
+  document.querySelector('#continuationLabel').textContent = entry
+    ? `接续自 ${formatDiaryDay(entry.local_day)} · ${participantName(entry.author_id)}` : '';
+  if (entry) {
+    const dialog = document.querySelector('#entryDialog');
+    if (dialog.open) dialog.close();
+    document.querySelector('#entryBody').focus();
+  }
+}
+
+function renderEntryLinks(entry, root) {
+  function add(label, reference) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'text-button';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.textContent = `${label} ${formatDiaryDay(reference.diary_day)} · ${participantName(reference.author_id)}`;
+    button.addEventListener('click', async () => {
+      try {
+        const data = await api(`/entries/${encodeURIComponent(reference.id)}`);
+        showPage(data.entry);
+      } catch {
+        button.textContent = '这页暂时无法打开';
+      }
+    });
+    root.append(button);
+  }
+  if (entry.continues) add('接续自', entry.continues);
+  for (const child of entry.continuations || []) add('后来', child);
+}
+
+function renderEntry(entry, inDialog = false) {
   const fragment = document.querySelector('#entryTemplate').content.cloneNode(true);
   const article = fragment.querySelector('.entry');
   article.dataset.entryId = entry.id;
@@ -237,10 +278,11 @@ function renderEntry(entry) {
       if (!editInput.value.trim()) { editStatus.textContent = '这一页还没有字。'; return; }
       editStatus.textContent = '正在修改……';
       try {
-        await api(`/entries/${entry.id}`, {
+        const data = await api(`/entries/${entry.id}`, {
           method: 'PATCH',
           body: JSON.stringify({ body: editInput.value }),
         });
+        if (inDialog) showPage(data.entry);
         await loadTimeline();
       } catch (error) { editStatus.textContent = error.message; }
     });
@@ -248,6 +290,8 @@ function renderEntry(entry) {
       if (!window.confirm('确定删除这一篇日记吗？它下面的回应也会一起删除。')) return;
       try {
         await api(`/entries/${entry.id}`, { method: 'DELETE' });
+        if (inDialog) document.querySelector('#entryDialog').close();
+        if (state.continuesEntryId === entry.id) setContinuation(null);
         await loadTimeline();
       } catch (error) { window.alert(error.message); }
     });
@@ -269,6 +313,8 @@ function renderEntry(entry) {
       } catch (error) { status.textContent = error.message; }
     });
   } else {
+    renderEntryLinks(entry, fragment.querySelector('.entry-links'));
+    fragment.querySelector('.continue-entry-button').addEventListener('click', () => setContinuation(entry));
     body.textContent = entry.body;
     replyRow.classList.remove('hidden');
     loadReplies(entry, replies);
@@ -281,7 +327,7 @@ function renderEntry(entry) {
         await loadReplies(entry, replies);
       } catch (error) { input.placeholder = error.message; }
     });
-    if (entry.unread) {
+    if (entry.unread && !inDialog) {
       setTimeout(() => {
         api(`/entries/${entry.id}/read`, { method: 'POST', body: '{}' }).catch(() => {});
       }, 1200);
@@ -340,6 +386,7 @@ async function saveEntry() {
     visibility,
     audience: ['selected', 'challenge'].includes(visibility) ? selectedAudience() : [],
   };
+  if (state.continuesEntryId) payload.continues_entry_id = state.continuesEntryId;
   if (visibility === 'challenge') {
     payload.challenge_question = document.querySelector('#challengeQuestion').value;
     payload.challenge_answers = document.querySelector('#challengeAnswers').value.split('|').map(x => x.trim()).filter(Boolean);
@@ -347,12 +394,16 @@ async function saveEntry() {
     payload.preview = document.querySelector('#preview').value;
   }
   status.textContent = '墨迹还没干……';
+  const saveButton = document.querySelector('#saveEntry');
+  saveButton.disabled = true;
   try {
     await api('/entries', { method: 'POST', body: JSON.stringify(payload) });
     document.querySelector('#entryBody').value = '';
+    setContinuation(null);
     status.textContent = '已经写进这一页。';
     await loadTimeline();
   } catch (error) { status.textContent = error.message; }
+  finally { saveButton.disabled = false; }
 }
 
 function applyTheme(theme) {
@@ -387,7 +438,10 @@ async function init() {
   const identity = await api('/me');
   state.me = identity.me; state.participants = identity.participants;
   state.timezone = identity.timezone || state.timezone;
-  document.querySelector('#diaryDay').value = dateValueForTimezone(state.timezone);
+  const dayInput = document.querySelector('#diaryDay');
+  dayInput.value = dateValueForTimezone(state.timezone);
+  dayInput.max = dayInput.value;
+  dayInput.addEventListener('focus', () => { dayInput.max = dateValueForTimezone(state.timezone); });
   const requestedAuthor = new URL(location.href).searchParams.get('author');
   state.authorId = state.participants.some(item => item.id === requestedAuthor)
     ? requestedAuthor
@@ -402,6 +456,22 @@ async function init() {
     document.querySelector('#challengePanel').classList.toggle('hidden', value !== 'challenge');
   });
   document.querySelector('#saveEntry').addEventListener('click', saveEntry);
+  document.querySelector('#cancelContinuation').addEventListener('click', () => setContinuation(null));
+  const memoryButton = document.querySelector('#memoryButton');
+  memoryButton.addEventListener('click', async () => {
+    memoryButton.disabled = true;
+    const status = document.querySelector('#memoryStatus');
+    status.textContent = '';
+    try {
+      const data = await api('/memory');
+      if (data.entry) showPage(data.entry);
+      else status.textContent = '还没有可以翻开的旧日记。';
+    } catch (error) { status.textContent = error.message; }
+    finally { memoryButton.disabled = false; }
+  });
+  document.querySelector('#entryDialog').addEventListener('close', () => {
+    document.querySelector('#openPageContent').replaceChildren();
+  });
   const runSearch = () => {
     state.query = document.querySelector('#searchInput').value.trim();
     state.limit = state.pageSize;

@@ -23,6 +23,7 @@ class DiaryTools:
         challenge_answers: list[str] | None = None,
         challenge_hint: str | None = None,
         preview: str | None = None,
+        continues_entry_id: str | None = None,
     ) -> dict[str, Any]:
         entry = self.store.write_entry(
             actor_id,
@@ -35,6 +36,7 @@ class DiaryTools:
             challenge_answers=challenge_answers or (),
             challenge_hint=challenge_hint,
             preview=preview,
+            continues_entry_id=continues_entry_id,
         )
         return {
             "saved": True,
@@ -49,6 +51,9 @@ class DiaryTools:
 
     def read_day(self, actor_id: str, day: str) -> dict[str, Any]:
         return {"day": day, "entries": self.store.list_day(actor_id, day)}
+
+    def pick_memory(self, actor_id: str) -> dict[str, Any]:
+        return {"entry": self.store.pick_memory(actor_id)}
 
     def read_recent(self, actor_id: str, days: int = 3) -> dict[str, Any]:
         return {"days": self.store.list_recent_days(actor_id, days=days)}

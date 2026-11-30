@@ -73,6 +73,13 @@ MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "challenge_answers": STRING_ARRAY_OR_NULL,
                 "challenge_hint": STRING_OR_NULL,
                 "preview": STRING_OR_NULL,
+                "continues_entry_id": {
+                    "type": ["string", "null"],
+                    "description": (
+                        "Optionally link this new diary entry to an existing entry whose "
+                        "body you can read. Choose the new entry's own visibility."
+                    ),
+                },
             },
             "required": ["body"],
             "additionalProperties": False,
@@ -87,6 +94,15 @@ MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "required": ["day"],
             "additionalProperties": False,
         },
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "pick_memory",
+        "description": (
+            "Pick one random diary entry from before today's diary page whose body you "
+            "can read. Returns a null entry when there are no eligible pages."
+        ),
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         "annotations": {"readOnlyHint": True},
     },
     {
@@ -238,6 +254,7 @@ def call_tool(actor: str, name: str, arguments: dict[str, Any]) -> dict[str, Any
     dispatch = {
         "write_entry": tools.write_entry,
         "read_day": tools.read_day,
+        "pick_memory": tools.pick_memory,
         "read_recent": tools.read_recent,
         "browse_timeline": tools.browse_timeline,
         "edit_entry": tools.edit_entry,
@@ -490,6 +507,16 @@ async def api_timeline(request: Request):
         return web_error(str(exc))
 
 
+async def api_pick_memory(request: Request):
+    actor = web_actor(request)
+    if actor is None:
+        return web_error("not found", 404)
+    return JSONResponse(
+        {"ok": True, "entry": store.pick_memory(actor)},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 async def api_export(request: Request):
     actor = web_actor(request)
     if actor is None:
@@ -526,6 +553,7 @@ async def api_write_entry(request: Request):
             challenge_answers=data.get("challenge_answers") or (),
             challenge_hint=data.get("challenge_hint"),
             preview=data.get("preview"),
+            continues_entry_id=data.get("continues_entry_id"),
         )
         return JSONResponse({"ok": True, "entry": entry})
     except (json.JSONDecodeError, DiaryError) as exc:
@@ -537,6 +565,14 @@ async def api_entry(request: Request):
     if actor is None:
         return web_error("not found", 404)
     entry_id = str(request.path_params.get("entry_id") or "")
+    if request.method in {"GET", "HEAD"}:
+        try:
+            entry = store.read_entry(entry_id, actor)
+        except (NotFound, PermissionDenied):
+            entry = None
+        if entry is None or entry["locked"]:
+            return web_error("entry not found", 404)
+        return JSONResponse({"ok": True, "entry": entry}, headers={"Cache-Control": "no-store"})
     try:
         if request.method == "PATCH":
             data = await request.json()
@@ -647,12 +683,13 @@ app = Starlette(
         Route("/diary/{access_key}/assets/{name}", static_asset),
         Route("/api/{access_key}/me", api_me),
         Route("/api/{access_key}/timeline", api_timeline),
+        Route("/api/{access_key}/memory", api_pick_memory),
         Route("/api/{access_key}/export", api_export),
         Route("/api/{access_key}/entries", api_write_entry, methods=["POST"]),
         Route(
             "/api/{access_key}/entries/{entry_id}",
             api_entry,
-            methods=["PATCH", "DELETE"],
+            methods=["GET", "PATCH", "DELETE"],
         ),
         Route(
             "/api/{access_key}/entries/{entry_id}/replies",

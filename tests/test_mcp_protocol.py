@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 import zipfile
+import json
 from io import BytesIO
 from pathlib import Path
 import sys
@@ -72,17 +73,21 @@ class StatelessMCPProtocolTests(unittest.TestCase):
         self.actor = participant["id"]
 
     def tearDown(self) -> None:
+        mcp_server.store.close()
         mcp_server.store = self.original_store
         mcp_server.tools = self.original_tools
         self.tempdir.cleanup()
 
-    def post(self, request_id: int, method: str, params: dict | None = None):
+    def post(self, request_id: int, method: str, params: dict | None = None, *, actor: str | None = None):
         body = {"jsonrpc": "2.0", "id": request_id, "method": method}
         if params is not None:
             body["params"] = params
-        response = mcp_server.handle_mcp_message(self.actor, body)
+        response = mcp_server.handle_mcp_message(actor or self.actor, body)
         self.assertIsNotNone(response)
         return response
+
+    def call(self, name: str, arguments: dict | None = None, *, actor: str | None = None):
+        return self.post(1, "tools/call", {"name": name, "arguments": arguments or {}}, actor=actor)["result"]
 
     def test_full_initialize_list_write_read_flow(self) -> None:
         initialized = self.post(
@@ -95,7 +100,7 @@ class StatelessMCPProtocolTests(unittest.TestCase):
             },
         )
         self.assertEqual(initialized["result"]["serverInfo"]["name"], "Shared Diary")
-        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.3.0")
+        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.4.0")
 
         notification = mcp_server.handle_mcp_message(
             self.actor,
@@ -105,7 +110,7 @@ class StatelessMCPProtocolTests(unittest.TestCase):
 
         listed = self.post(2, "tools/list")
         names = {tool["name"] for tool in listed["result"]["tools"]}
-        self.assertEqual(len(names), 12)
+        self.assertEqual(len(names), 13)
         self.assertIn("write_entry", names)
         self.assertIn("read_recent", names)
         self.assertIn("edit_entry", names)
@@ -117,6 +122,10 @@ class StatelessMCPProtocolTests(unittest.TestCase):
             tool for tool in listed["result"]["tools"] if tool["name"] == "write_entry"
         )
         self.assertIn("diary_day", write_tool["inputSchema"]["properties"])
+        self.assertIn("continues_entry_id", write_tool["inputSchema"]["properties"])
+        self.assertEqual(write_tool["inputSchema"]["required"], ["body"])
+        memory_tool = next(t for t in listed["result"]["tools"] if t["name"] == "pick_memory")
+        self.assertTrue(memory_tool["annotations"]["readOnlyHint"])
         self.assertIn("never invent", write_tool["inputSchema"]["properties"]["occurred_at"]["description"])
 
         written = self.post(
@@ -185,6 +194,55 @@ class StatelessMCPProtocolTests(unittest.TestCase):
             {"name": "delete_entry", "arguments": {"entry_id": entry_id}},
         )
         self.assertTrue(deleted["result"]["structuredContent"]["deleted"])
+
+    def test_memory_has_an_empty_payload_until_the_reader_can_open_an_old_page(self) -> None:
+        reader = mcp_server.store.create_participant("Reader", "human")["id"]
+        outsider = mcp_server.store.create_participant("Other", "ai")["id"]
+        self.call("write_entry", {"body": "当天"})
+        self.call("write_entry", {"body": "往日私人", "visibility": "private", "diary_day": "2000-01-01"})
+        self.call("write_entry", {
+            "body": "定向", "visibility": "selected", "audience": [outsider], "diary_day": "2000-01-02",
+        })
+        written = self.call("write_entry", {
+            "body": "往日锁页", "visibility": "challenge", "audience": [reader], "diary_day": "2000-03-03",
+            "challenge_question": "词？", "challenge_answers": ["铃声"], "preview": "门缝预告",
+        })
+        entry = written["structuredContent"]["entry"]
+        empty = self.call("pick_memory", actor=reader)
+        self.assertEqual(empty["structuredContent"], {"entry": None})
+        self.assertEqual(json.loads(empty["content"][0]["text"]), {"entry": None})
+        self.call("attempt_unlock", {"entry_id": entry["id"], "answer": "铃声"}, actor=reader)
+        picked = self.call("pick_memory", actor=reader)["structuredContent"]["entry"]
+        self.assertEqual((picked["id"], picked["body"], picked["diary_day"]), (entry["id"], "往日锁页", "2000-03-03"))
+        self.assertEqual(self.call("pick_memory", actor=outsider)["structuredContent"]["entry"]["body"], "定向")
+        self.assertTrue(self.call("write_entry", {"body": "未来", "diary_day": "9999-01-01"})["isError"])
+
+    def test_timeline_and_random_page_never_expose_an_unreadable_link(self) -> None:
+        reader = mcp_server.store.create_participant("Reader", "human")["id"]
+        parent = self.call("write_entry", {
+            "body": "原页", "visibility": "private", "diary_day": "2000-01-01",
+        })["structuredContent"]["entry"]
+        child = self.call("write_entry", {
+            "body": "后来", "continues_entry_id": parent["id"], "diary_day": "2000-02-01",
+        })["structuredContent"]["entry"]
+        self.assertEqual(child["continues"]["id"], parent["id"])
+        own_day = self.call("read_day", {"day": "2000-01-01"})["structuredContent"]
+        self.assertEqual(own_day["entries"][0]["continuations"][0]["id"], child["id"])
+        for name, args in (("browse_timeline", {}), ("read_recent", {}), ("read_day", {"day": "2000-02-01"}), ("pick_memory", {})):
+            with self.subTest(tool=name):
+                result = self.call(name, args, actor=reader)
+                self.assertIn(child["id"], result["content"][0]["text"])
+                self.assertNotIn(parent["id"], result["content"][0]["text"])
+                self.assertNotIn(parent["diary_day"], result["content"][0]["text"])
+                self.assertNotIn("continues", result["content"][0]["text"])
+        for target in (parent["id"], "missing"):
+            result = self.call("write_entry", {"body": "不能接续", "continues_entry_id": target}, actor=reader)
+            self.assertTrue(result["isError"])
+            self.assertEqual(json.loads(result["content"][0]["text"])["message"], "previous entry is unavailable")
+        self.call("delete_entry", {"entry_id": parent["id"]})
+        only_child = self.call("pick_memory")["structuredContent"]["entry"]
+        self.assertEqual(only_child["id"], child["id"])
+        self.assertNotIn("continues", only_child)
 
     def test_backup_archive_contains_json_and_markdown(self) -> None:
         entry = mcp_server.store.write_entry(

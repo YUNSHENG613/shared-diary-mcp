@@ -169,9 +169,10 @@ class DiaryStore:
             );
             """
         )
-        self._normalize_existing_occurred_at()
-        self._migrate_schema()
-        self.db.commit()
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self._normalize_existing_occurred_at()
+            self._migrate_schema()
 
     def _column_names(self, table: str) -> set[str]:
         return {
@@ -184,6 +185,15 @@ class DiaryStore:
         entry_columns = self._column_names("entries")
         if "diary_day" not in entry_columns:
             self.db.execute("ALTER TABLE entries ADD COLUMN diary_day TEXT")
+        if "continues_entry_id" not in entry_columns:
+            self.db.execute(
+                "ALTER TABLE entries ADD COLUMN continues_entry_id TEXT "
+                "REFERENCES entries(id) ON DELETE SET NULL"
+            )
+        self.db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_entries_continues ON entries(continues_entry_id) "
+            "WHERE continues_entry_id IS NOT NULL"
+        )
 
         reply_columns = self._column_names("replies")
         if "updated_at" not in reply_columns:
@@ -401,6 +411,7 @@ class DiaryStore:
         challenge_answers: Iterable[str] = (),
         challenge_hint: str | None = None,
         preview: str | None = None,
+        continues_entry_id: str | None = None,
     ) -> dict[str, Any]:
         self._require_participant(author_id)
         text = body.strip()
@@ -433,14 +444,28 @@ class DiaryStore:
             if diary_day is not None
             else self.local_day(occurred_at)
         )
+        if occurred_at > created_at:
+            raise DiaryError("occurred_at cannot be in the future")
+        if diary_day > self.local_day(created_at):
+            raise DiaryError("diary_day cannot be in the future")
         with self.db:
+            if continues_entry_id is not None:
+                if not isinstance(continues_entry_id, str):
+                    raise DiaryError("continues_entry_id must be a string")
+                # Hold the write lock from the permission check through the insert.
+                self.db.execute("BEGIN IMMEDIATE")
+                parent = self.db.execute(
+                    "SELECT * FROM entries WHERE id = ?", (continues_entry_id,)
+                ).fetchone()
+                if parent is None or not self._can_read_body(parent, author_id):
+                    raise NotFound("previous entry is unavailable")
             self.db.execute(
                 """
                 INSERT INTO entries(
                     id, author_id, body, occurred_at, diary_day, created_at, updated_at,
                     visibility, audience_json, challenge_question, challenge_hint,
-                    preview, answer_salt, answer_hashes_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    preview, answer_salt, answer_hashes_json, continues_entry_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     entry_id,
@@ -457,6 +482,7 @@ class DiaryStore:
                     (preview or "").strip() or None,
                     salt.hex() or None,
                     json.dumps(answer_hashes),
+                    continues_entry_id,
                 ),
             )
         return self.read_entry(entry_id, author_id)
@@ -535,17 +561,63 @@ class DiaryStore:
                 unlocked = True
                 just_unlocked = True
 
+        if not unlocked:
+            if row["visibility"] == "private":
+                raise PermissionDenied("entry is not visible to this participant")
+            self._require_in_audience(row, participant_id)
+
         data = self._entry_metadata(row)
         data["locked"] = not unlocked
         data["just_unlocked"] = just_unlocked
         data["body"] = row["body"] if unlocked else None
         data["unread"] = self._is_entry_unread(row, participant_id)
-        if not unlocked:
-            if row["visibility"] == "private":
-                raise PermissionDenied("entry is not visible to this participant")
-            if row["visibility"] in {"selected", "challenge"}:
-                self._require_in_audience(row, participant_id)
+        if unlocked:
+            data.update(self._visible_links(row, participant_id))
         return data
+
+    def _visible_links(self, entry: sqlite3.Row, participant_id: str) -> dict[str, Any]:
+        """The caller has already checked body access to this end of each link."""
+        rows = self.db.execute(
+            """
+            SELECT id, diary_day, author_id, visibility, audience_json FROM entries
+            WHERE id = ? OR continues_entry_id = ?
+            ORDER BY diary_day, created_at, id
+            """,
+            (entry["continues_entry_id"], entry["id"]),
+        )
+        links: dict[str, Any] = {}
+        for row in rows:
+            if self._can_read_body(row, participant_id):
+                reference = {field: row[field] for field in ("id", "diary_day", "author_id")}
+                if row["id"] == entry["continues_entry_id"]:
+                    links["continues"] = reference
+                else:
+                    links.setdefault("continuations", []).append(reference)
+        return links
+
+    @synchronized
+    def pick_memory(self, participant_id: str) -> dict[str, Any] | None:
+        """Return one random earlier diary entry whose body the reader can open."""
+        self._require_participant(participant_id)
+        now = utc_now()
+        rows = self.db.execute(
+            """
+            SELECT id FROM entries
+            WHERE diary_day <> '' AND diary_day < ? AND occurred_at <= ?
+            ORDER BY random()
+            """,
+            (self.local_day(now), now),
+        )
+        # The first readable entry in a random permutation is a uniform sample
+        # of the eligible set. Never return the teaser of a locked entry.
+        for row in rows:
+            try:
+                entry = self.read_entry(row["id"], participant_id)
+            except (PermissionDenied, NotFound):
+                continue
+            if not entry["locked"]:
+                return entry
+        return None
 
     @synchronized
     def mark_entry_read(self, entry_id: str, participant_id: str) -> None:
@@ -576,35 +648,38 @@ class DiaryStore:
     ) -> list[dict[str, Any]]:
         self._require_participant(participant_id)
         limit = max(1, min(1000, int(limit)))
+        search_text = (query or "").strip()
         clauses: list[str] = []
-        params: list[Any] = []
+        params: dict[str, Any] = {"pattern": f"%{search_text}%" if search_text else None}
         if author_id:
             self._require_participant(author_id)
-            clauses.append("author_id = ?")
-            params.append(author_id)
+            clauses.append("author_id = :author")
+            params["author"] = author_id
         if before:
-            clauses.append("occurred_at < ?")
-            params.append(self._normalize_timestamp(before))
+            clauses.append("occurred_at < :before")
+            params["before"] = self._normalize_timestamp(before)
         if after:
-            clauses.append("occurred_at > ?")
-            params.append(self._normalize_timestamp(after))
-        search_text = (query or "").strip()
+            clauses.append("occurred_at > :after")
+            params["after"] = self._normalize_timestamp(after)
         if search_text:
-            clauses.append("(body LIKE ? OR COALESCE(preview, '') LIKE ?)")
-            pattern = f"%{search_text}%"
-            params.extend((pattern, pattern))
+            clauses.append("(body LIKE :pattern OR preview LIKE :pattern)")
         where = "WHERE " + " AND ".join(clauses) if clauses else ""
         rows = self.db.execute(
-            f"SELECT * FROM entries {where} "
-            "ORDER BY diary_day DESC, created_at DESC, id DESC LIMIT ?",
-            (*params, limit),
-        ).fetchall()
+            f"SELECT id, preview LIKE :pattern AS preview_matches FROM entries {where} "
+            "ORDER BY diary_day DESC, created_at DESC, id DESC",
+            params,
+        )
         visible: list[dict[str, Any]] = []
         for row in rows:
             try:
-                visible.append(self.read_entry(row["id"], participant_id))
-            except PermissionDenied:
+                entry = self.read_entry(row["id"], participant_id)
+            except (PermissionDenied, NotFound):
                 continue
+            if search_text and entry["locked"] and not row["preview_matches"]:
+                continue
+            visible.append(entry)
+            if len(visible) == limit:
+                break
         return visible
 
     @synchronized

@@ -89,6 +89,22 @@ class StatelessMCPProtocolTests(unittest.TestCase):
     def call(self, name: str, arguments: dict | None = None, *, actor: str | None = None):
         return self.post(1, "tools/call", {"name": name, "arguments": arguments or {}}, actor=actor)["result"]
 
+    def test_diary_font_assets_are_bundled_and_routable(self) -> None:
+        for name in ("fonts/diary-wenkai.woff2", "fonts/diary-xiaolai.woff2"):
+            self.assertIn(name, mcp_server.DIARY_ASSETS)
+            self.assertGreater((mcp_server.STATIC_DIR / name).stat().st_size, 100_000)
+        css = (mcp_server.STATIC_DIR / "app.css").read_text(encoding="utf-8")
+        html = (mcp_server.STATIC_DIR / "index.html").read_text(encoding="utf-8")
+        self.assertIn('url("fonts/diary-wenkai.woff2")', css)
+        self.assertIn('id="titleFontSelect"', html)
+        self.assertIn('id="bodyFontSelect"', html)
+        for license_name in ("OFL-LXGWWenKai.txt", "OFL-Xiaolai.txt"):
+            license_text = (mcp_server.STATIC_DIR / "fonts" / license_name).read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("SIL OPEN FONT LICENSE", license_text)
+        self.assertTrue(any("{name:path}" in route.path for route in mcp_server.app.routes))
+
     def test_full_initialize_list_write_read_flow(self) -> None:
         initialized = self.post(
             1,
@@ -100,7 +116,7 @@ class StatelessMCPProtocolTests(unittest.TestCase):
             },
         )
         self.assertEqual(initialized["result"]["serverInfo"]["name"], "Shared Diary")
-        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.4.0")
+        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.5.0")
 
         notification = mcp_server.handle_mcp_message(
             self.actor,

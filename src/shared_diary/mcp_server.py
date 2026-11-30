@@ -349,6 +349,12 @@ async def health(request) -> JSONResponse:
 
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+DIARY_ASSETS = {
+    "app.css",
+    "app.js",
+    "fonts/diary-wenkai.woff2",
+    "fonts/diary-xiaolai.woff2",
+}
 ADMIN_KEY = os.environ.get("DIARY_ADMIN_KEY", "")
 
 
@@ -385,11 +391,16 @@ async def static_asset(request: Request):
     if web_actor(request) is None:
         return PlainTextResponse("Not found", status_code=404)
     name = str(request.path_params.get("name") or "")
-    if name not in {"app.css", "app.js"}:
+    if name not in DIARY_ASSETS:
         return PlainTextResponse("Not found", status_code=404)
+    cache_control = (
+        "private, max-age=31536000, immutable"
+        if name.endswith(".woff2")
+        else "no-store"
+    )
     return FileResponse(
         STATIC_DIR / name,
-        headers={"Cache-Control": "no-store"},
+        headers={"Cache-Control": cache_control},
     )
 
 
@@ -680,7 +691,7 @@ app = Starlette(
             methods=["PATCH"],
         ),
         Route("/diary/{access_key}/", diary_page),
-        Route("/diary/{access_key}/assets/{name}", static_asset),
+        Route("/diary/{access_key}/assets/{name:path}", static_asset),
         Route("/api/{access_key}/me", api_me),
         Route("/api/{access_key}/timeline", api_timeline),
         Route("/api/{access_key}/memory", api_pick_memory),

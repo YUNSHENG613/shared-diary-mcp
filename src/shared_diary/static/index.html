@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>共同日记</title>
-  <link rel="stylesheet" href="assets/app.css?v=11">
+  <link rel="stylesheet" href="assets/app.css?v=12">
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -15,7 +15,7 @@
       <h1>共同日记</h1>
       <p id="welcome" class="muted">正在翻开你的那一页……</p>
     </div>
-    <button id="themeButton" class="icon-button" aria-label="自定义配色" title="自定义配色">◐</button>
+    <button id="themeButton" class="icon-button" aria-label="外观设置" title="外观设置">◐</button>
   </header>
 
   <main>
@@ -94,9 +94,10 @@
   <dialog id="themeDialog" class="theme-dialog">
     <form method="dialog">
       <div class="section-heading">
-        <h2>纸页配色</h2>
+        <h2>外观设置</h2>
         <button class="icon-button" value="cancel" aria-label="关闭">×</button>
       </div>
+      <p class="appearance-label">纸页配色</p>
       <div id="presetList" class="preset-list"></div>
       <div class="color-grid">
         <label>纸张<input type="color" data-theme-key="paper"></label>
@@ -104,9 +105,32 @@
         <label>强调<input type="color" data-theme-key="accent"></label>
         <label>回应卡片<input type="color" data-theme-key="reply"></label>
       </div>
+      <div class="font-settings">
+        <p class="appearance-label">字体</p>
+        <div class="font-grid">
+          <label>标题字体
+            <select id="titleFontSelect">
+              <option value="default">默认</option>
+              <option value="wenkai">文楷</option>
+              <option value="xiaolai">随写</option>
+            </select>
+          </label>
+          <label>正文字体
+            <select id="bodyFontSelect">
+              <option value="default">默认</option>
+              <option value="wenkai">文楷</option>
+              <option value="xiaolai">随写</option>
+            </select>
+          </label>
+        </div>
+        <div class="font-preview" aria-label="字体预览">
+          <strong class="font-preview-title">共同日记</strong>
+          <p class="font-preview-body">今晚的风落在纸页上，字也慢慢有了温度。</p>
+        </div>
+      </div>
       <div class="dialog-actions">
-        <button id="resetTheme" type="button" class="text-button">恢复默认</button>
-        <button value="confirm" class="primary-button">收好配色</button>
+        <button id="resetTheme" type="button" class="text-button">全部恢复默认</button>
+        <button value="confirm" class="primary-button">收好设置</button>
       </div>
     </form>
   </dialog>
@@ -156,6 +180,6 @@
     </article>
   </template>
 
-  <script src="assets/app.js?v=11" defer></script>
+  <script src="assets/app.js?v=12" defer></script>
 </body>
 </html>

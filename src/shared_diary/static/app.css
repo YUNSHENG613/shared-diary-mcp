@@ -133,8 +133,109 @@ button { font: 700 .9rem/1 system-ui, sans-serif; cursor: pointer; }
 .composer-actions, .dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; }
 
 .timeline-section { padding: 56px 0 80px; }
-.timeline-heading { margin-bottom: 22px; }
-.timeline-actions { display: flex; align-items: center; gap: 16px; }
+.timeline-heading {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 28px;
+  margin-bottom: 22px;
+  padding: clamp(4px, 1vw, 10px) 0 10px;
+}
+.timeline-heading::before,
+.timeline-heading::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(28px);
+  opacity: .54;
+}
+.timeline-heading::before {
+  width: 48%;
+  height: 58%;
+  right: 4%;
+  bottom: 4%;
+  background: color-mix(in srgb, var(--accent-soft) 56%, transparent);
+}
+.timeline-heading::after {
+  width: 34%;
+  height: 44%;
+  left: 9%;
+  bottom: 2%;
+  background: color-mix(in srgb, var(--reply) 76%, transparent);
+}
+.timeline-title { position: relative; z-index: 1; }
+.timeline-title h2 { font-size: clamp(1.85rem, 6vw, 3.15rem); line-height: 1.2; letter-spacing: .035em; }
+.timeline-title .eyebrow { margin-bottom: 12px; }
+.timeline-actions {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.glass-action {
+  position: relative;
+  min-width: 0;
+  min-height: 64px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, white 66%, var(--accent-soft) 34%);
+  border-radius: 22px;
+  color: var(--accent);
+  background: rgba(255, 255, 255, .26);
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.48), rgba(255,255,255,.16) 48%, rgba(255,255,255,.25)),
+    color-mix(in srgb, var(--accent-soft) 16%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.92),
+    inset 0 -1px 0 color-mix(in srgb, var(--accent) 12%, transparent),
+    0 12px 28px color-mix(in srgb, var(--accent) 13%, transparent),
+    0 2px 7px rgba(80, 48, 54, .08);
+  -webkit-backdrop-filter: blur(15px) saturate(1.12);
+  backdrop-filter: blur(15px) saturate(1.12);
+  padding: 17px 20px;
+  font-family: var(--font-title);
+  font-size: clamp(1rem, 3.3vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-shadow: 0 1px 0 rgba(255,255,255,.52);
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+.glass-action::after {
+  content: "";
+  position: absolute;
+  inset: 1px 10% auto;
+  height: 28%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,.52), transparent);
+  opacity: .6;
+  pointer-events: none;
+}
+.glass-action-primary {
+  grid-column: 1 / -1;
+  min-height: 82px;
+  font-size: clamp(1.2rem, 4vw, 1.55rem);
+}
+.glass-action-primary::before {
+  content: "✦";
+  display: inline-block;
+  margin-right: .65em;
+  font-family: var(--font-default);
+  font-size: .86em;
+  transform: translateY(-.04em);
+}
+.glass-action:hover {
+  transform: translateY(-2px);
+  background-color: rgba(255,255,255,.34);
+  box-shadow:
+    inset 0 1px 0 white,
+    inset 0 -1px 0 color-mix(in srgb, var(--accent) 15%, transparent),
+    0 16px 34px color-mix(in srgb, var(--accent) 17%, transparent),
+    0 3px 8px rgba(80, 48, 54, .09);
+}
+.glass-action:active { transform: translateY(0) scale(.992); }
+.glass-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .timeline-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: end; margin: 0 0 18px; }
 .timeline-search input { min-width: 0; }
 .author-filters { display: flex; gap: 8px; margin: -4px 0 24px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
@@ -203,8 +304,9 @@ button { font: 700 .9rem/1 system-ui, sans-serif; cursor: pointer; }
   .composer-grid, .color-grid, .font-grid { grid-template-columns: 1fr; }
   .unlock-row { align-items: stretch; flex-direction: column; }
   .composer-actions { align-items: flex-end; }
-  .timeline-heading { align-items: flex-end; }
-  .timeline-actions { flex-direction: column; align-items: flex-end; gap: 0; }
+  .timeline-heading { gap: 22px; }
+  .glass-action { min-height: 58px; border-radius: 18px; padding: 14px 10px; font-size: .98rem; }
+  .glass-action-primary { min-height: 72px; font-size: 1.18rem; }
   .timeline-search { grid-template-columns: minmax(0, 1fr) auto; }
   .timeline-search #clearSearchButton { grid-column: 2; }
 }

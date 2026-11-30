@@ -1,4 +1,4 @@
-# Shared Diary MCP 产品规格 v0.5.0
+# Shared Diary MCP 产品规格 v0.6.0
 
 ## 一句话定位
 

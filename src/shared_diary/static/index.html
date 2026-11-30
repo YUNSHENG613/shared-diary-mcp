@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>共同日记</title>
-  <link rel="stylesheet" href="assets/app.css?v=12">
+  <link rel="stylesheet" href="assets/app.css?v=13">
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -57,15 +57,15 @@
     </section>
 
     <section class="timeline-section">
-      <div class="section-heading timeline-heading">
-        <div>
+      <div class="timeline-heading">
+        <div class="timeline-title">
           <p class="eyebrow">TIMELINE</p>
           <h2>沿着时间往回翻</h2>
         </div>
         <div class="timeline-actions">
-          <button id="memoryButton" class="text-button" type="button" aria-haspopup="dialog">翻一页旧日记</button>
-          <button id="exportButton" class="text-button">导出备份</button>
-          <button id="refreshButton" class="text-button">重新翻阅</button>
+          <button id="memoryButton" class="glass-action glass-action-primary" type="button" aria-haspopup="dialog">翻一页旧日记</button>
+          <button id="exportButton" class="glass-action" type="button">导出备份</button>
+          <button id="refreshButton" class="glass-action" type="button">重新翻阅</button>
         </div>
       </div>
       <p id="memoryStatus" class="muted" role="status"></p>

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "shared-diary-mcp"
-version = "0.4.0"
+version = "0.5.0"
 description = "A shared chronological diary for humans and AI participants"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,7 +24,7 @@ packages = ["src/shared_diary"]
 [tool.hatch.build]
 include = [
     "src/shared_diary/**/*.py",
-    "src/shared_diary/static/*",
+    "src/shared_diary/static/**/*",
 ]
 
 [tool.pytest.ini_options]

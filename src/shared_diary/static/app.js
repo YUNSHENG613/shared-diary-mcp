@@ -20,6 +20,17 @@ const presets = {
   "夜蓝月光": { paper: "#18212b", ink: "#e6edf1", accent: "#d8b777", reply: "#243443" },
 };
 let currentTheme = { ...presets['暖白墨绿'] };
+const fontChoices = new Set(['default', 'wenkai', 'xiaolai']);
+const defaultFonts = { title: 'default', body: 'default' };
+let currentFonts = { ...defaultFonts };
+
+function storedJSON(name, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(name) || 'null') || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 function htmlEscape(value) {
   const div = document.createElement('div');
@@ -414,9 +425,24 @@ function applyTheme(theme) {
   localStorage.setItem('shared-diary-theme', JSON.stringify(currentTheme));
 }
 
+function applyFonts(fonts) {
+  const normalized = {
+    title: fontChoices.has(fonts?.title) ? fonts.title : defaultFonts.title,
+    body: fontChoices.has(fonts?.body) ? fonts.body : defaultFonts.body,
+  };
+  currentFonts = normalized;
+  const root = document.documentElement;
+  root.dataset.titleFont = normalized.title;
+  root.dataset.bodyFont = normalized.body;
+  document.querySelector('#titleFontSelect').value = normalized.title;
+  document.querySelector('#bodyFontSelect').value = normalized.body;
+  localStorage.setItem('shared-diary-fonts', JSON.stringify(currentFonts));
+}
+
 function setupTheme() {
-  const saved = JSON.parse(localStorage.getItem('shared-diary-theme') || 'null') || presets['暖白墨绿'];
+  const saved = storedJSON('shared-diary-theme', presets['暖白墨绿']);
   applyTheme(saved);
+  applyFonts(storedJSON('shared-diary-fonts', defaultFonts));
   const list = document.querySelector('#presetList');
   Object.entries(presets).forEach(([name, theme]) => {
     const button = document.createElement('button');
@@ -429,8 +455,17 @@ function setupTheme() {
     document.querySelectorAll('[data-theme-key]').forEach(item => theme[item.dataset.themeKey] = item.value);
     applyTheme(theme);
   }));
+  document.querySelector('#titleFontSelect').addEventListener('change', event => {
+    applyFonts({ ...currentFonts, title: event.target.value });
+  });
+  document.querySelector('#bodyFontSelect').addEventListener('change', event => {
+    applyFonts({ ...currentFonts, body: event.target.value });
+  });
   document.querySelector('#themeButton').addEventListener('click', () => document.querySelector('#themeDialog').showModal());
-  document.querySelector('#resetTheme').addEventListener('click', () => applyTheme(presets['暖白墨绿']));
+  document.querySelector('#resetTheme').addEventListener('click', () => {
+    applyTheme(presets['暖白墨绿']);
+    applyFonts(defaultFonts);
+  });
 }
 
 async function init() {

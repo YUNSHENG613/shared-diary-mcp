@@ -5,33 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>共同日记</title>
-  <link rel="stylesheet" href="assets/app.css?v=12">
+  <link rel="stylesheet" href="assets/app.css?v=20">
 </head>
-<body>
+<body class="diary-page">
   <div class="paper-grain" aria-hidden="true"></div>
   <header class="topbar">
-    <div>
-      <p class="eyebrow">SHARED DIARY</p>
+    <div class="brand-block">
+      <span class="brand-spark" aria-hidden="true">✦</span>
       <h1>共同日记</h1>
-      <p id="welcome" class="muted">正在翻开你的那一页……</p>
     </div>
-    <button id="themeButton" class="icon-button" aria-label="外观设置" title="外观设置">◐</button>
+    <div class="topbar-actions">
+      <span class="identity-icon user-glyph" aria-hidden="true"></span>
+      <p id="welcome" class="identity-name">正在翻页……</p>
+      <span class="topbar-divider" aria-hidden="true"></span>
+      <button id="memoryButton" class="nav-button" type="button" aria-haspopup="dialog"><span aria-hidden="true">▤</span>翻一页旧日记</button>
+      <span id="memoryStatus" class="memory-status muted" role="status"></span>
+      <button id="themeButton" class="icon-button" aria-label="外观设置" title="外观设置">◐</button>
+    </div>
   </header>
 
   <main>
     <section class="composer paper-card">
-      <div class="section-heading">
-        <h2>写下这一刻</h2>
-        <span class="ink-mark">✦</span>
+      <div class="section-heading composer-heading">
+        <span class="composer-icon" aria-hidden="true">✎</span>
+        <h2>写下这一页</h2>
+        <span class="heading-line" aria-hidden="true"></span>
       </div>
       <div id="continuationContext" class="continuation-context hidden">
         <span id="continuationLabel"></span>
         <button id="cancelContinuation" class="text-button" type="button">取消接续</button>
       </div>
-      <textarea id="entryBody" rows="5" placeholder="不用标题，也不用分类。想写什么就写什么。"></textarea>
       <div class="composer-grid">
-        <label>日记归属日<input id="diaryDay" type="date"></label>
-        <label>可见方式
+        <label><span class="field-icon calendar-glyph" aria-hidden="true"></span><span>日记归属日</span><input id="diaryDay" type="date"></label>
+        <label><span class="field-icon user-glyph" aria-hidden="true"></span><span>谁可以读这一页</span>
           <select id="visibility">
             <option value="shared">共同可见</option>
             <option value="private">仅自己可见</option>
@@ -50,31 +56,31 @@
         <label>提示（可选）<input id="challengeHint" placeholder="给一点点提示"></label>
         <label>门缝预告（可选）<input id="preview" placeholder="不剧透正文的一小句"></label>
       </div>
+      <label class="entry-prompt" for="entryBody">今天想记住什么？</label>
+      <textarea id="entryBody" rows="4" aria-label="日记正文"></textarea>
       <div class="composer-actions">
         <span id="composerStatus" class="muted"></span>
-        <button id="saveEntry" class="primary-button">写进今天</button>
+        <button id="saveEntry" class="primary-button">保存这一页</button>
       </div>
     </section>
 
     <section class="timeline-section">
-      <div class="section-heading timeline-heading">
-        <div>
-          <p class="eyebrow">TIMELINE</p>
-          <h2>沿着时间往回翻</h2>
+      <h2 class="sr-only">往日书页</h2>
+      <details class="timeline-tools">
+        <summary><span>查找与筛选</span><small>搜索 · 作者 · 备份</small></summary>
+        <div class="timeline-tool-panel">
+          <div class="timeline-actions">
+            <button id="exportButton" class="text-button">导出备份</button>
+            <button id="refreshButton" class="text-button">重新翻阅</button>
+          </div>
+          <div class="timeline-search" role="search">
+            <input id="searchInput" type="search" placeholder="在日记正文里找一找……" aria-label="搜索日记正文">
+            <button id="searchButton" class="text-button" type="button">搜索</button>
+            <button id="clearSearchButton" class="text-button hidden" type="button">清除</button>
+          </div>
+          <div id="authorFilters" class="author-filters" role="group" aria-label="按日记作者筛选"></div>
         </div>
-        <div class="timeline-actions">
-          <button id="memoryButton" class="text-button" type="button" aria-haspopup="dialog">翻一页旧日记</button>
-          <button id="exportButton" class="text-button">导出备份</button>
-          <button id="refreshButton" class="text-button">重新翻阅</button>
-        </div>
-      </div>
-      <p id="memoryStatus" class="muted" role="status"></p>
-      <div class="timeline-search" role="search">
-        <input id="searchInput" type="search" placeholder="在日记正文里找一找……" aria-label="搜索日记正文">
-        <button id="searchButton" class="text-button" type="button">搜索</button>
-        <button id="clearSearchButton" class="text-button hidden" type="button">清除</button>
-      </div>
-      <div id="authorFilters" class="author-filters" role="group" aria-label="按日记作者筛选"></div>
+      </details>
       <div id="timeline" class="timeline" aria-live="polite"></div>
       <p id="emptyState" class="empty-state hidden">这里还是一页空白。第一行字在等你。</p>
       <div class="load-more-row">
@@ -138,9 +144,11 @@
   <template id="entryTemplate">
     <article class="entry paper-card">
       <div class="entry-meta">
-        <div>
-          <strong class="entry-author"><span class="unread-dot hidden" title="还没读过的新日记"></span><span class="entry-author-name"></span></strong>
+        <div class="entry-meta-main">
           <time class="entry-time"></time>
+          <span class="meta-divider" aria-hidden="true"></span>
+          <strong class="entry-author"><span class="unread-dot hidden" title="还没读过的新日记"></span><span class="entry-author-name"></span></strong>
+          <small class="entry-created-at hidden"></small>
         </div>
         <div class="entry-meta-side">
           <span class="visibility-badge"></span>
@@ -161,6 +169,7 @@
         </div>
         <p class="unlock-status muted"></p>
       </div>
+      <h3 class="entry-title hidden"></h3>
       <div class="entry-body"></div>
       <div class="entry-links"></div>
       <div class="edit-entry-row hidden">
@@ -171,15 +180,21 @@
           <button class="save-edit-button primary-button" type="button">保存修改</button>
         </div>
       </div>
-      <div class="replies"></div>
+      <div class="replies hidden"></div>
+      <div class="entry-footer hidden">
+        <button class="reply-toggle text-button" type="button"><span aria-hidden="true">◌</span><span class="reply-count">回应</span></button>
+        <button class="continue-entry-button text-button" type="button">给这页写后来</button>
+      </div>
       <div class="reply-row hidden">
         <textarea class="reply-input" rows="2" placeholder="回应这一页……"></textarea>
-        <button class="reply-button text-button">留下回应</button>
-        <button class="continue-entry-button text-button" type="button">给这页写后来</button>
+        <div class="reply-compose-actions">
+          <button class="cancel-reply-button text-button" type="button">先不写了</button>
+          <button class="reply-button primary-button" type="button">留下回应</button>
+        </div>
       </div>
     </article>
   </template>
 
-  <script src="assets/app.js?v=12" defer></script>
+  <script src="assets/app.js?v=20" defer></script>
 </body>
 </html>

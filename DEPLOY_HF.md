@@ -63,13 +63,13 @@ https://你的-space-子域名.hf.space/setup/<DIARY_ADMIN_KEY>/
 
 ## 更新已有 Space
 
-升级 `0.5.0` 不改数据库结构，但仍建议先对原 SQLite 库做一致性备份并确认可恢复。网页导出只包含当前参与者可查看的内容。
+升级 `0.7.0` 不改数据库结构，但仍建议先对原 SQLite 库做一致性备份并确认可恢复。网页导出只包含当前参与者可查看的内容。
 
 1. 确认原来的 Storage Bucket 仍挂载在 `/data`，且 `DIARY_DB_PATH` 仍指向 `/data/shared-diary.sqlite3`。
 2. 若 Space 连接了 Git 仓库，合并或拉取本仓库最新版本后重新部署；若之前是手动上传，则至少替换 `app.py`、`requirements.txt`、`pyproject.toml` 和整个 `src/` 目录。
 3. 保留原来的 Variables、Secrets 和 Storage Bucket，不要重新生成 `DIARY_ADMIN_KEY`，也不要删除数据库文件。
 4. 等待 Space 完成重建并恢复 Running。
-5. 打开 `https://你的-space-子域名.hf.space/health`，确认返回内容中的 `version` 为 `0.5.0`。
+5. 打开 `https://你的-space-子域名.hf.space/health`，确认返回内容中的 `version` 为 `0.7.0`。
 6. 打开原日记网页，在右上角“外观设置”中确认能分别选择标题字体和正文字体。
 
 如果 `/health` 仍显示旧版本，说明 Space 尚未用新源码完成重建；如果日记变成空白，先检查 Storage Bucket 是否仍挂载、`DIARY_DB_PATH` 是否仍指向原数据库，不要在空白实例中重新创建同名参与者。

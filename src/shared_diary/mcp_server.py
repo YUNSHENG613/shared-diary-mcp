@@ -350,6 +350,32 @@ async def health(request) -> JSONResponse:
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 DIARY_ASSETS = {
+    "night/art/bloom.webp",
+    "night/art/chart.webp",
+    "night/art/film6.webp",
+    "night/art/forest.webp",
+    "night/art/heroes4.webp",
+    "night/art/note.webp",
+    "night/art/page.webp",
+    "night/art/shelf.webp",
+    "night/art/sky.webp",
+    "night/art/stamps.webp",
+    "night/art/tide.webp",
+    "night/art/track.webp",
+    "night/art/vintage.webp",
+    "night/art/wander4.webp",
+    "night/body.woff",
+    "night/book.js",
+    "night/shared.js",
+    "night/font-license.txt",
+    "night/grain.svg",
+    "night/icons.js",
+    "night/night.css",
+    "night/night.js",
+    "night/skins.js",
+    "night/themes.css",
+    "night/title.woff",
+
     "app.css",
     "app.js",
     "fonts/diary-wenkai.woff2",
@@ -382,7 +408,7 @@ async def diary_page(request: Request):
     if web_actor(request) is None:
         return PlainTextResponse("Not found", status_code=404)
     return FileResponse(
-        STATIC_DIR / "index.html",
+        STATIC_DIR / ("index.html" if request.query_params.get("classic") == "1" else "night/index.html"),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -394,8 +420,8 @@ async def static_asset(request: Request):
     if name not in DIARY_ASSETS:
         return PlainTextResponse("Not found", status_code=404)
     cache_control = (
-        "private, max-age=31536000, immutable"
-        if name.endswith(".woff2")
+        "private, max-age=86400"
+        if name.endswith((".woff2", ".woff", ".webp"))
         else "no-store"
     )
     return FileResponse(
@@ -512,6 +538,7 @@ async def api_timeline(request: Request):
             after=request.query_params.get("after"),
             author_id=request.query_params.get("author_id"),
             query=request.query_params.get("query"),
+            cursor=request.query_params.get("cursor"),
         )
         return JSONResponse({"ok": True, "entries": entries})
     except (ValueError, DiaryError) as exc:
@@ -656,6 +683,22 @@ async def api_mark_entry_read(request: Request):
         return web_error(str(exc), 403 if isinstance(exc, PermissionDenied) else 400)
 
 
+async def api_response_inbox(request: Request):
+    actor = web_actor(request)
+    if actor is None:
+        return web_error("not found", 404)
+    if request.method == "POST":
+        try:
+            data = await request.json()
+            ids = data.get("reply_ids") if isinstance(data, dict) else None
+            if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+                return web_error("invalid reply ids")
+            return JSONResponse({"ok": True, "marked": store.mark_replies_read(actor, ids)})
+        except (json.JSONDecodeError, DiaryError) as exc:
+            return web_error(str(exc), 403 if isinstance(exc, PermissionDenied) else 400)
+    return JSONResponse({"ok": True, "replies": store.get_unread_replies(actor)})
+
+
 async def api_notification_setting(request: Request):
     actor = web_actor(request)
     if actor is None:
@@ -693,6 +736,7 @@ app = Starlette(
         Route("/diary/{access_key}/", diary_page),
         Route("/diary/{access_key}/assets/{name:path}", static_asset),
         Route("/api/{access_key}/me", api_me),
+        Route("/api/{access_key}/inbox", api_response_inbox, methods=["GET", "POST"]),
         Route("/api/{access_key}/timeline", api_timeline),
         Route("/api/{access_key}/memory", api_pick_memory),
         Route("/api/{access_key}/export", api_export),
@@ -731,6 +775,27 @@ app = Starlette(
         Route("/mcp/{access_key}/", mcp_endpoint, methods=["POST"]),
     ],
 )
+
+
+class PrivateResponses:
+    """Keep key-bearing URLs out of referrers and dynamic responses out of caches."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        async def private_send(message):
+            if message["type"] == "http.response.start":
+                from starlette.datastructures import MutableHeaders
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("Cache-Control", "no-store")
+                headers["Referrer-Policy"] = "no-referrer"
+            await send(message)
+
+        await self.app(scope, receive, private_send)
+
+
+app.add_middleware(PrivateResponses)
 
 
 def main() -> None:

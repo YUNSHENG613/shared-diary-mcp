@@ -31,10 +31,10 @@ class DiaryStoreTests(unittest.TestCase):
         entry = self.store.write_entry("assistant", "改名前写下的日记。")
         reply = self.store.reply_to_entry(entry["id"], "assistant", "改名前的回应。")
 
-        renamed = self.store.rename_participant("assistant", "知远")
+        renamed = self.store.rename_participant("assistant", "书友甲")
 
         self.assertEqual(renamed["id"], "assistant")
-        self.assertEqual(renamed["display_name"], "知远")
+        self.assertEqual(renamed["display_name"], "书友甲")
         self.assertEqual(self.store.authenticate(access_key), "assistant")
         self.assertEqual(self.store.read_entry(entry["id"], "human")["author_id"], "assistant")
         self.assertEqual(

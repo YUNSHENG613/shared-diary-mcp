@@ -645,12 +645,21 @@ class DiaryStore:
         after: str | None = None,
         author_id: str | None = None,
         query: str | None = None,
+        cursor: str | None = None,
     ) -> list[dict[str, Any]]:
         self._require_participant(participant_id)
         limit = max(1, min(1000, int(limit)))
         search_text = (query or "").strip()
         clauses: list[str] = []
         params: dict[str, Any] = {"pattern": f"%{search_text}%" if search_text else None}
+        if cursor:
+            # Match the timeline's sort key even for backdated entries and ties.
+            try:
+                previous = self.read_entry(cursor, participant_id)
+            except (NotFound, PermissionDenied):
+                raise DiaryError("invalid timeline cursor") from None
+            clauses.append("(diary_day, created_at, id) < (:day, :created, :entry)")
+            params.update(day=previous["diary_day"], created=previous["created_at"], entry=cursor)
         if author_id:
             self._require_participant(author_id)
             clauses.append("author_id = :author")

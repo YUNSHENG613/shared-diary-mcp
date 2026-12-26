@@ -1,54 +1,48 @@
-"""Hugging Face Spaces entrypoint with CPU Basic and ZeroGPU support."""
-
+"""Shared Diary source entrypoint. A release build can embed the package."""
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
-
-
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "src"))
-
-from shared_diary.mcp_server import app as diary_app  # noqa: E402
-
-
-interface = None
+import sys
 
 try:
-    import gradio as gr
     import spaces
 except ImportError:
-    # Normal local/PyPI installs do not need the Hugging Face presentation shell.
-    app = diary_app
-else:
+    spaces = None
+
+if spaces is not None:
     @spaces.GPU
     def zero_gpu_probe():
-        """Register the hook required by ZeroGPU; diary work remains CPU-only."""
         return {"ok": True, "message": "ZeroGPU hook registered"}
 
+BUNDLE = None
+UPGRADE = False
+root = Path(__file__).resolve().parent
+if BUNDLE is not None:
+    import base64
+    import io
+    import tempfile
+    import zipfile
+    unpacked = tempfile.TemporaryDirectory(prefix="shared-diary-code-")
+    root = Path(unpacked.name)
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(BUNDLE))) as bundle:
+        bundle.extractall(root)
+sys.path.insert(0, str(root / "src"))
 
-    with gr.Blocks(title="共同日记") as interface:
-        gr.Markdown("# 📖 共同日记")
-        gr.Markdown("日记服务正在运行。请从管理员生成的专属链接进入日记或连接 MCP。")
-        probe = gr.Button("ZeroGPU 启动检测（平时无需点击）")
-        probe_result = gr.JSON(label="检测结果")
-        probe.click(fn=zero_gpu_probe, outputs=probe_result)
+if UPGRADE:
+    from shared_diary.upgrade import check_existing
+    check_existing(Path(os.environ.get("DIARY_DB_PATH", "data/shared-diary.sqlite3")))
 
-    # ZeroGPU needs Gradio to remain the primary ASGI app. Put the protected
-    # diary routes in front of Gradio's routes, but leave Gradio's home page at /.
-    app = interface.app
-    diary_routes = [
-        route for route in diary_app.routes if getattr(route, "path", None) != "/"
-    ]
-    app.router.routes[0:0] = diary_routes
+from shared_diary.mcp_server import app
 
 if __name__ == "__main__":
+    try:
+        from spaces.zero import startup as zero_gpu_startup
+    except (ImportError, AttributeError):
+        pass
+    else:
+        zero_gpu_startup()
     import uvicorn
+    uvicorn.run(app, host=os.environ.get("HOST", "0.0.0.0"),
+                port=int(os.environ.get("PORT", "7860")), access_log=False)
 
-    uvicorn.run(
-        app,
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", "7860")),
-        access_log=False,
-    )

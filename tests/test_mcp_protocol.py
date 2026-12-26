@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import os
 import tempfile
+import tomllib
 import unittest
+from unittest.mock import patch
 import zipfile
 import json
 from io import BytesIO
@@ -26,6 +29,9 @@ except ImportError:
     class _App:
         def __init__(self, routes=None, **kwargs):
             self.routes = routes or []
+
+        def add_middleware(self, *args, **kwargs):
+            pass
 
     class _Request:
         pass
@@ -55,7 +61,8 @@ except ImportError:
         }
     )
 
-from shared_diary import mcp_server
+with patch.dict(os.environ, DIARY_DB_PATH=":memory:", DIARY_ADMIN_KEY=""):
+    from shared_diary import mcp_server
 from shared_diary.exporter import build_backup_archive
 from shared_diary.store import DiaryStore
 from shared_diary.tools import DiaryTools
@@ -116,7 +123,9 @@ class StatelessMCPProtocolTests(unittest.TestCase):
             },
         )
         self.assertEqual(initialized["result"]["serverInfo"]["name"], "Shared Diary")
-        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.5.0")
+        project = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        version = tomllib.loads(project.read_text(encoding="utf-8"))["project"]["version"]
+        self.assertEqual(initialized["result"]["serverInfo"]["version"], version)
 
         notification = mcp_server.handle_mcp_message(
             self.actor,

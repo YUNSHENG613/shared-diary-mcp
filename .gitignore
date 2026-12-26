@@ -9,3 +9,9 @@ __pycache__/
 !.env.example
 dist/
 build/
+
+data/
+*.sqlite*
+*.db-*
+*.zip
+backups/

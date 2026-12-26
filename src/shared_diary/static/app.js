@@ -18,10 +18,12 @@ const presets = {
   "奶油琥珀": { paper: "#fff2d6", ink: "#3f3328", accent: "#a36520", reply: "#f4dfbd" },
   "浅粉薄荷": { paper: "#fff3f5", ink: "#35524c", accent: "#b96f86", reply: "#e2f1ea" },
   "夜蓝月光": { paper: "#18212b", ink: "#e6edf1", accent: "#d8b777", reply: "#243443" },
+  "夜蓝旧金": { paper: "#192331", ink: "#f0e8d7", accent: "#cba96e", reply: "#263544" },
 };
-let currentTheme = { ...presets['暖白墨绿'] };
+const defaultTheme = presets['夜蓝旧金'];
+let currentTheme = { ...defaultTheme };
 const fontChoices = new Set(['default', 'wenkai', 'xiaolai']);
-const defaultFonts = { title: 'default', body: 'default' };
+const defaultFonts = { title: 'xiaolai', body: 'xiaolai' };
 let currentFonts = { ...defaultFonts };
 
 function storedJSON(name, fallback) {
@@ -63,13 +65,13 @@ async function api(path, options = {}) {
   return data;
 }
 
-function dateValueForTimezone(timeZone) {
+function dateValueForTimezone(timeZone, date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(new Date());
+  }).formatToParts(date);
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
@@ -118,11 +120,16 @@ function visibilityLabel(value) {
   return { shared: '共同可见', private: '仅自己', selected: '指定可见', challenge: '趣味锁' }[value] || value;
 }
 
-async function loadReplies(entry, root) {
+async function loadReplies(entry, root, counter) {
   if (entry.locked) return;
+  if (counter) {
+    counter.textContent = '查看回应';
+    delete counter.dataset.loadFailed;
+  }
   try {
     const data = await api(`/entries/${entry.id}/replies`);
     root.replaceChildren();
+    if (counter) counter.textContent = `${data.replies.length} 条回应`;
     data.replies.forEach(reply => {
       const card = document.createElement('div');
       card.className = 'reply';
@@ -193,14 +200,14 @@ async function loadReplies(entry, root) {
               method: 'PATCH',
               body: JSON.stringify({ body: input.value }),
             });
-            await loadReplies(entry, root);
+            await refreshEntryReplies(entry);
           } catch (error) { status.textContent = error.message; }
         });
         deleteButton.addEventListener('click', async () => {
           if (!window.confirm('确定删除这条回应吗？')) return;
           try {
             await api(`/replies/${reply.id}`, { method: 'DELETE' });
-            await loadReplies(entry, root);
+            await refreshEntryReplies(entry);
           } catch (error) { window.alert(error.message); }
         });
       }
@@ -208,7 +215,33 @@ async function loadReplies(entry, root) {
     });
   } catch (_) {
     root.replaceChildren();
+    if (counter) {
+      counter.textContent = '回应暂不可用';
+      counter.dataset.loadFailed = 'true';
+    }
   }
+}
+
+async function refreshEntryReplies(entry) {
+  const cards = [...document.querySelectorAll('.entry')]
+    .filter(card => card.dataset.entryId === entry.id);
+  await Promise.all(cards.map(card => loadReplies(
+    entry,
+    card.querySelector('.replies'),
+    card.querySelector('.reply-count'),
+  )));
+}
+
+function splitVisualTitle(value) {
+  const text = String(value || '').replace(/\r\n/g, '\n');
+  const lines = text.split('\n');
+  const first = lines[0].trim();
+  const rest = lines.slice(1).join('\n').trim();
+  const looksLikeTitle = first.length > 0
+    && first.length <= 24
+    && !/[。！？!?，,；;：:]$/.test(first)
+    && rest.length > 0;
+  return looksLikeTitle ? { title: first, body: rest } : { title: '', body: text };
 }
 
 function showPage(entry) {
@@ -257,8 +290,21 @@ function renderEntry(entry, inDialog = false) {
   article.dataset.entryId = entry.id;
   fragment.querySelector('.entry-author-name').textContent = participantName(entry.author_id);
   if (entry.unread) fragment.querySelector('.unread-dot').classList.remove('hidden');
-  fragment.querySelector('.entry-time').textContent = `写于 ${formatDiaryTime(entry.created_at)}`;
-  fragment.querySelector('.visibility-badge').textContent = visibilityLabel(entry.visibility);
+  const entryTime = fragment.querySelector('.entry-time');
+  const diaryDay = entry.local_day || entry.diary_day;
+  const createdLabel = `写于 ${formatDiaryTime(entry.created_at)}`;
+  entryTime.textContent = formatDiaryDay(diaryDay);
+  entryTime.title = createdLabel;
+  entryTime.setAttribute('aria-label', `${formatDiaryDay(diaryDay)}，${createdLabel}`);
+  const createdDay = dateValueForTimezone(state.timezone, new Date(entry.created_at));
+  if (createdDay !== diaryDay) {
+    const createdAt = fragment.querySelector('.entry-created-at');
+    createdAt.textContent = `补写于 ${formatDiaryTime(entry.created_at)}`;
+    createdAt.classList.remove('hidden');
+  }
+  const visibilityBadge = fragment.querySelector('.visibility-badge');
+  visibilityBadge.textContent = visibilityLabel(entry.visibility);
+  visibilityBadge.dataset.visibility = entry.visibility;
 
   const preview = fragment.querySelector('.entry-preview');
   if (entry.preview) { preview.textContent = `“${entry.preview}”`; preview.classList.remove('hidden'); }
@@ -267,6 +313,10 @@ function renderEntry(entry, inDialog = false) {
   const locked = fragment.querySelector('.locked-box');
   const replyRow = fragment.querySelector('.reply-row');
   const replies = fragment.querySelector('.replies');
+  const entryTitle = fragment.querySelector('.entry-title');
+  const entryFooter = fragment.querySelector('.entry-footer');
+  const replyToggle = fragment.querySelector('.reply-toggle');
+  const replyCount = fragment.querySelector('.reply-count');
   const entryActions = fragment.querySelector('.entry-actions');
   const editRow = fragment.querySelector('.edit-entry-row');
 
@@ -326,16 +376,37 @@ function renderEntry(entry, inDialog = false) {
   } else {
     renderEntryLinks(entry, fragment.querySelector('.entry-links'));
     fragment.querySelector('.continue-entry-button').addEventListener('click', () => setContinuation(entry));
-    body.textContent = entry.body;
-    replyRow.classList.remove('hidden');
-    loadReplies(entry, replies);
+    const visual = splitVisualTitle(entry.body);
+    if (visual.title) {
+      entryTitle.textContent = visual.title;
+      entryTitle.classList.remove('hidden');
+    }
+    body.textContent = visual.body;
+    entryFooter.classList.remove('hidden');
+    loadReplies(entry, replies, replyCount);
+    replyToggle.setAttribute('aria-expanded', 'false');
+    replyToggle.addEventListener('click', () => {
+      const opening = replyRow.classList.contains('hidden');
+      replyRow.classList.toggle('hidden', !opening);
+      replies.classList.toggle('hidden', !opening);
+      replyToggle.setAttribute('aria-expanded', String(opening));
+      if (opening && replyCount.dataset.loadFailed === 'true') {
+        loadReplies(entry, replies, replyCount);
+      }
+    });
+    replyRow.querySelector('.cancel-reply-button').addEventListener('click', () => {
+      replyRow.classList.add('hidden');
+      replies.classList.add('hidden');
+      replyToggle.setAttribute('aria-expanded', 'false');
+      replyToggle.focus();
+    });
     replyRow.querySelector('.reply-button').addEventListener('click', async () => {
       const input = replyRow.querySelector('.reply-input');
       if (!input.value.trim()) return;
       try {
         await api(`/entries/${entry.id}/replies`, { method: 'POST', body: JSON.stringify({ body: input.value }) });
         input.value = '';
-        await loadReplies(entry, replies);
+        await refreshEntryReplies(entry);
       } catch (error) { input.placeholder = error.message; }
     });
     if (entry.unread && !inDialog) {
@@ -358,16 +429,7 @@ function renderTimeline() {
       ? `${selectedName} 还没有留下你能看到的日记。`
       : '这里还是一页空白。第一行字在等你。';
   empty.classList.toggle('hidden', state.entries.length > 0);
-  let currentDay = '';
   state.entries.forEach(entry => {
-    const day = entry.local_day || entry.occurred_at.slice(0, 10);
-    if (day !== currentDay) {
-      currentDay = day;
-      const divider = document.createElement('div');
-      divider.className = 'day-divider';
-      divider.textContent = formatDiaryDay(day);
-      root.append(divider);
-    }
     root.append(renderEntry(entry));
   });
   document.querySelector('#loadMoreButton').classList.toggle('hidden', !state.hasMore);
@@ -417,10 +479,75 @@ async function saveEntry() {
   finally { saveButton.disabled = false; }
 }
 
+function relativeLuminance(hex) {
+  const normalized = String(hex || '').replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return 0;
+  const channels = normalized.match(/.{2}/g).map(value => parseInt(value, 16) / 255).map(value => (
+    value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4
+  ));
+  return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+}
+
+function contrastRatio(first, second) {
+  const lighter = Math.max(first, second);
+  const darker = Math.min(first, second);
+  return (lighter + .05) / (darker + .05);
+}
+
+function mixHex(first, second, firstWeight) {
+  const parse = value => String(value).replace('#', '').match(/.{2}/g).map(channel => parseInt(channel, 16));
+  const firstChannels = parse(first);
+  const secondChannels = parse(second);
+  const mixed = firstChannels.map((channel, index) => (
+    Math.round(channel * firstWeight + secondChannels[index] * (1 - firstWeight))
+      .toString(16).padStart(2, '0')
+  ));
+  return `#${mixed.join('')}`;
+}
+
+function meetsContrast(foreground, backgrounds, target = 4.5) {
+  const foregroundLuminance = relativeLuminance(foreground);
+  return backgrounds.every(background => (
+    contrastRatio(foregroundLuminance, relativeLuminance(background)) >= target
+  ));
+}
+
+function readableTint(foreground, backgrounds) {
+  for (let weight = .72; weight <= 1.001; weight += .04) {
+    const candidate = mixHex(foreground, backgrounds[0], weight);
+    if (meetsContrast(candidate, backgrounds)) return candidate;
+  }
+  return foreground;
+}
+
+function readableAccentText(accent, ink, backgrounds) {
+  for (let accentWeight = 1; accentWeight >= -.001; accentWeight -= .1) {
+    const candidate = mixHex(accent, ink, Math.max(0, accentWeight));
+    if (meetsContrast(candidate, backgrounds)) return candidate;
+  }
+  return ink;
+}
+
+function readableAccentInk(background) {
+  const backgroundLuminance = relativeLuminance(background);
+  const dark = { color: '#101821', luminance: relativeLuminance('#101821') };
+  const light = { color: '#fffaf0', luminance: relativeLuminance('#fffaf0') };
+  return contrastRatio(backgroundLuminance, dark.luminance) >= contrastRatio(backgroundLuminance, light.luminance)
+    ? dark.color : light.color;
+}
+
 function applyTheme(theme) {
   currentTheme = { ...theme };
   const root = document.documentElement;
   Object.entries(currentTheme).forEach(([name, value]) => root.style.setProperty(`--${name}`, value));
+  const paperDeep = mixHex(currentTheme.paper, '#000000', .84);
+  const promptBackground = mixHex(paperDeep, currentTheme.reply, .576);
+  const badgeBackground = mixHex(currentTheme.accent, currentTheme.reply, .08);
+  const textBackgrounds = [currentTheme.paper, currentTheme.reply, promptBackground, badgeBackground];
+  root.style.setProperty('--accent-ink', readableAccentInk(currentTheme.accent));
+  root.style.setProperty('--accent-text', readableAccentText(currentTheme.accent, currentTheme.ink, textBackgrounds));
+  root.style.setProperty('--muted', readableTint(currentTheme.ink, textBackgrounds));
+  root.style.setProperty('--danger', relativeLuminance(currentTheme.paper) < .35 ? '#f5a099' : '#943f39');
   document.querySelectorAll('[data-theme-key]').forEach(input => input.value = currentTheme[input.dataset.themeKey]);
   localStorage.setItem('shared-diary-theme', JSON.stringify(currentTheme));
 }
@@ -440,9 +567,18 @@ function applyFonts(fonts) {
 }
 
 function setupTheme() {
-  const saved = storedJSON('shared-diary-theme', presets['暖白墨绿']);
+  const storedTheme = storedJSON('shared-diary-theme', null);
+  const storedFonts = storedJSON('shared-diary-fonts', null);
+  const uiVersion = localStorage.getItem('shared-diary-ui-version');
+  const legacyThemes = Object.values(presets);
+  const legacyPreset = storedTheme && legacyThemes.some(theme => (
+    ['paper', 'ink', 'accent', 'reply'].every(key => theme[key] === storedTheme[key])
+  ));
+  const shouldKeepStoredTheme = storedTheme && (uiVersion === '0.7' || !legacyPreset);
+  const saved = shouldKeepStoredTheme ? storedTheme : defaultTheme;
   applyTheme(saved);
-  applyFonts(storedJSON('shared-diary-fonts', defaultFonts));
+  applyFonts(storedFonts || defaultFonts);
+  localStorage.setItem('shared-diary-ui-version', '0.7');
   const list = document.querySelector('#presetList');
   Object.entries(presets).forEach(([name, theme]) => {
     const button = document.createElement('button');
@@ -463,7 +599,7 @@ function setupTheme() {
   });
   document.querySelector('#themeButton').addEventListener('click', () => document.querySelector('#themeDialog').showModal());
   document.querySelector('#resetTheme').addEventListener('click', () => {
-    applyTheme(presets['暖白墨绿']);
+    applyTheme(defaultTheme);
     applyFonts(defaultFonts);
   });
 }
@@ -481,7 +617,7 @@ async function init() {
   state.authorId = state.participants.some(item => item.id === requestedAuthor)
     ? requestedAuthor
     : null;
-  document.querySelector('#welcome').textContent = `${state.me.display_name}，今天想留下什么？`;
+  document.querySelector('#welcome').textContent = state.me.display_name;
   renderAudience();
   renderAuthorFilters();
 

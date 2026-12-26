@@ -1,0 +1,163 @@
+.daybook[data-theme="1"]{--sheet:#fff6e9;--edge:#f5e1cc;--tone:#98492e;--text:#56352c;--second:#496e68;--scene:url(art/bloom.webp)}
+.daybook[data-theme="2"]{--sheet:#f1f4ea;--edge:#dce3d4;--tone:#2e6350;--text:#233f33;--second:#89552d;--scene:url(art/forest.webp)}
+.daybook[data-theme="3"]{--sheet:#eff7f8;--edge:#d4e6ed;--tone:#255e76;--text:#203d4e;--second:#965938;--scene:url(art/tide.webp)}
+.daybook[data-theme="4"]{--sheet:#fbefdc;--edge:#ecd6b7;--tone:#874725;--text:#553526;--second:#78602d;--scene:url(art/vintage.webp)}
+body.daybook[data-theme][data-view]{
+ --bright:var(--text);--ink:var(--text);--base:var(--sheet);--accent:var(--tone);--gold:var(--tone);
+ --line:color-mix(in srgb,var(--tone) 29%,transparent);
+ background:var(--edge);color:var(--text)
+}
+.daybook:before{background:linear-gradient(#211e161f,#29241f4a),var(--scene) center 74%/cover;filter:blur(16px)}
+.daybook main{background:radial-gradient(ellipse 85% 72%,var(--sheet) 48%,var(--edge));box-shadow:0 0 42px #42281626}
+.daybook main:after{mix-blend-mode:multiply;opacity:.58}
+.daybook .home{background:linear-gradient(165deg,var(--sheet) 15%,transparent 145%),var(--scene) center 54%/cover}
+.daybook .home:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 55%,var(--sheet) 103%)}
+.daybook .map.other .art{box-shadow:2px 3px 3px #482d1838,9px 17px 26px #432e204d}
+.daybook .solid,.daybook #status:not(:empty){background:var(--tone);color:#fff9eb}
+.daybook .solid svg{color:inherit}
+.daybook dialog{background:var(--sheet);border-color:var(--line)}
+.daybook dialog .row,.daybook dialog select,.daybook dialog input{border-color:var(--line)}
+.daybook .warm{--glow:var(--tone)}.daybook .cool{--glow:var(--second)}
+.motif{display:block;aspect-ratio:1;background:url(art/stamps.webp) no-repeat;background-size:400% 400%;mix-blend-mode:multiply;pointer-events:none}
+.trailArt{position:absolute;width:min(25%,12.6svh,119px);top:50%;transform:translateY(-50%) rotate(5deg);right:13%}
+.right .trailArt{left:11%;transform:translateY(-50%) rotate(-6deg)}
+.daybook .orbit>svg{stroke:var(--tone);opacity:.65;stroke-dasharray:4 4}
+.daybook .orbit b{height:10px;width:10px;border:1px solid var(--glow);background:var(--glow);box-shadow:0 0 0 3px var(--sheet),0 0 0 4px var(--glow)}
+.daybook .orbit b:after,.daybook .stationery:before,.daybook .stationery:after{display:none}
+.daybook .tabs .active:after{content:"◆";font:10px serif;bottom:-9px}
+.daybook .calendar i{font:9px serif;bottom:0}
+.daybook .read{border-color:var(--tone)}
+.daybook .ribbon{background:var(--tone);color:var(--sheet)}
+.daybook .ribbon.on{background:var(--second)}
+.daybook .slip{background:linear-gradient(165deg,var(--edge),#fffbf0),url(grain.svg);background-blend-mode:multiply}
+.daybook .slip:before{border-color:var(--tone)}
+.daybook .meta,.daybook .number{color:var(--tone)}
+.daybook ::placeholder{color:color-mix(in srgb,var(--text) 60%,transparent)}
+.corner{width:min(27%,105px);position:absolute;right:1%;top:0;transform:rotate(-6deg)}
+.footprint{width:min(31%,116px);margin:auto 0 0 -3%}
+.headingArt{width:min(19%,85px);margin:0 auto}
+.daybook .sea{background:linear-gradient(var(--sheet) 0%,transparent 23%,transparent 77%,#20170d40),var(--scene) center/100% 100% no-repeat;max-width:clamp(360px,64svh,620px)}
+.daybook .sea header,.daybook .filters{background:none}
+
+/* 首页 */
+.daybook[data-theme="5"]{--sheet:#faf6ed;--edge:#e3dacb;--tone:#785b43;--text:#433932;--second:#525f55;--scene:linear-gradient(#f0e3d2,#eeeae0)}
+.daybook .home{background:radial-gradient(ellipse at 48% 36%,var(--sheet) 22%,transparent 110%),var(--edge)}
+.daybook .home:before{background:linear-gradient(var(--sheet) 3%,transparent 70%),var(--scene) center 70%/cover;opacity:.16;mask-image:linear-gradient(transparent 39%,black 80%,transparent 102%)}
+.daybook .map.other{width:min(83vw,46svh);display:flex;align-items:center;justify-content:center;mix-blend-mode:multiply}
+.daybook .map .portal{width:100%;height:100%;transition:transform .5s ease-out}
+.painting,.prop{display:block;flex:none;aspect-ratio:1;background:url(art/heroes4.webp) 0 0/200% 200% no-repeat;width:100%;pointer-events:none}
+.prop{background-image:url(art/wander4.webp);mix-blend-mode:multiply}
+[data-cover="2"] .painting,.deer{background-position:100% 0}
+[data-cover="3"] .painting,.bottle{background-position:0 100%}
+[data-cover="4"] .painting{background-position:100% 100%}
+.daybook .home nav{margin-top:1.5svh}
+.daybook nav svg{stroke-width:1.1}
+.daybook .roman{font:italic clamp(17px,2.6svh,24px) Georgia,serif}
+@media(hover:hover){.daybook .map .portal:hover{transform:translateY(-4px) rotate(-1.5deg)}}
+.daybook[data-cover="5"] .map.other{mix-blend-mode:normal}
+.portrait{width:80%;height:98%;display:block;position:relative;border:1px solid var(--tone);border-radius:50% 50% 4px 4px/43% 43% 4px 4px;outline:1px solid var(--tone);outline-offset:4px;padding:6px;background:#fff9ef;box-shadow:5px 8px 22px #603b1a35}
+.daybook .map.other .portrait img{border-radius:inherit;object-fit:cover;height:100%;box-shadow:none}
+@media(min-width:840px) and (min-aspect-ratio:11/10){
+ .daybook .map.other{width:min(46vw,65svh,670px)}
+ .daybook .home nav{margin-top:7svh}
+ .daybook .home:before{background-position:center 69%;opacity:.1}
+}
+@media(max-height:630px){.daybook .map.other{width:min(74vw,40svh)}}
+
+/* 每套装帧沿用自己的筛选条件和随机入口 */
+.daybook .sea{min-height:568px;container-type:inline-size;--length:max(568px,100svh)}
+.daybook .sea .filters{font-size:.96rem;min-height:42px}
+.journey{display:flex;align-items:center;flex-direction:column;width:100%;position:relative;touch-action:pan-y pinch-zoom}
+.journey strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;font-size:clamp(18px,5.6cqw,27px);line-height:1.66}
+.walker{display:flex;min-height:42px;align-items:center;gap:4px;justify-content:center;margin:0 auto;z-index:1;color:var(--text)}
+.walker button{width:46px}
+.walker svg{width:18px;height:18px;stroke-width:1.7}
+.walker span{font:italic 15px Georgia,serif;letter-spacing:.07em}
+.daybook .water{margin:auto auto max(4svh,19px)}
+.daybook .water button{flex-direction:row;font-size:1.04rem;gap:10px;border:1px solid var(--tone);background:var(--sheet);border-radius:2px;box-shadow:0 0 0 3px var(--sheet),0 4px 16px #37241833;padding:6px 21px;letter-spacing:.15em;min-height:46px}
+.daybook .water svg{width:25px;height:25px;stroke-width:1.3}
+@keyframes unfold{from{opacity:.55;translate:0 6px}to{opacity:1;translate:0 0}}
+.journey> :first-child{animation:unfold .42s ease-out}
+.daybook .sea .empty p{margin:24px auto 0}
+
+/* 花信集，每页三封信，露出信笺的标题与日期 */
+[data-cover="1"] .sea{background-image:linear-gradient(var(--sheet),#fff6e9ab 42%,transparent 70%),var(--scene)}
+.postbag{width:100%;padding:1.8svh 0 0;display:flex;flex-direction:column;align-items:center;position:relative;min-height:calc(var(--length)*.31);justify-content:center}
+.letterNote{position:relative;width:68%;padding:9px 17% 14px 6%;align-items:flex-start;gap:0;flex-direction:column;min-height:calc(var(--length)*.105);box-shadow:0 2px 3px #65381321,0 6px 13px #73451b24;background:#fffbef url(grain.svg);background-blend-mode:multiply;border:1px solid #b891664a;outline:1px solid #b5764e40;outline-offset:-5px;text-align:left;transform:translateX(-7%) rotate(-5deg);transition:transform .26s}
+.letterNote:nth-child(2){background-color:#fbeddc;transform:translateX(8%) rotate(4deg);margin-top:-4px}
+.letterNote:nth-child(3){transform:translateX(-4%) rotate(-2deg);margin-top:-3px}
+.letterNote strong{font:clamp(19px,5.8cqw,28px)/1.42 wen,var(--serif)}
+.letterDate{color:var(--tone);font:italic clamp(13px,3.7cqw,16px) Georgia;letter-spacing:.13em}
+.pressedBloom{width:22%;position:absolute;right:4%;top:50%;transform:translateY(-50%)}
+.letters{position:absolute;width:min(23%,12svh);right:3%;bottom:-5%;transform:rotate(14deg)}
+@media(hover:hover){.letterNote:hover{transform:rotate(0) translateY(-4px);z-index:1}}
+[data-cover="1"] .walker{margin-top:1.5svh;background:#fff7e8d9;box-shadow:0 0 12px 5px #fff7e8ea}
+
+/* 雾中森林 */
+.woods{height:calc(var(--length)*.425);width:100%;position:relative;margin-top:1svh}
+.route{width:100%;height:100%;stroke:var(--tone);stroke-width:1.4;stroke-dasharray:3 5;opacity:.69;mask-image:linear-gradient(transparent,#000 13%,#000 85%,transparent)}
+.deer,.firs{position:absolute}
+.deer{right:9%;width:min(25%,12svh);top:-2%}
+.firs{left:7%;bottom:7%;width:min(27%,12svh)}
+.waypoint{position:absolute;transform:translate(-50%,-50%);width:48%;display:grid;place-items:center}
+.sign{width:100%;padding:6px 10%;gap:1px;color:var(--text);background:linear-gradient(115deg,#fffaeb,#f1edda),url(grain.svg);background-blend-mode:multiply;flex-direction:column;clip-path:polygon(0 0,91% 0,100% 50%,91% 100%,0 100%);box-shadow:inset 0 0 0 1px #7970477d}
+.waypoint{filter:drop-shadow(0 3px 3px #3a36252b)}
+.waypoint:nth-of-type(even) .sign{clip-path:polygon(9% 0,100% 0,100% 100%,9% 100%,0 50%)}
+.sign:focus-visible{outline-offset:-5px}
+.sign strong{font:clamp(16px,4.7cqw,22px)/1.4 var(--serif);letter-spacing:.04em}
+.sign small{color:var(--tone);font:italic 13px Georgia}
+[data-cover="2"] .walker{background:#f5f4e6cc;box-shadow:0 0 16px 5px #f5f4e6bd;border-radius:50%}
+
+/* 潮汐 */
+.drift,.projection,.desk{flex-direction:column;width:100%;gap:0;position:relative}
+.drift{margin-top:1.6svh;mix-blend-mode:multiply}
+.bottle{width:min(53%,25svh);animation:afloat 5s ease-in-out infinite}
+@keyframes afloat{50%{transform:translateY(-5px) rotate(-3deg)}}
+.message,.filmLabel{max-width:84%;text-align:center;margin-top:1.6svh}
+.message small,.filmLabel small{color:var(--tone);letter-spacing:.12em}
+.message small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message strong{font-size:clamp(20px,6.1cqw,29px)}
+[data-cover="3"] .walker{margin-top:.4svh}
+
+/* 旧时光 */
+.projection{margin-top:3svh}
+.filmroll{transform:rotate(-4deg);width:112%;position:relative;display:flex;justify-content:center;gap:2.4%;background:#2a201a;box-shadow:0 6px 10px #523a2461;padding:6cqw 0 7.5cqw;overflow:hidden}
+.filmroll:before,.filmroll:after{content:'';position:absolute;inset:1.6cqw 0 auto;height:2.4cqw;background:repeating-linear-gradient(90deg,#f5e1bd 0 2.9cqw,transparent 2.9cqw 5.6cqw)}
+.filmroll:after{top:auto;bottom:1.7cqw}
+.filmroll small{font:10px/1 monospace;position:absolute;bottom:4.25cqw;left:14%;color:#e1a95e}
+.cell{display:block;flex:0 0 73%;aspect-ratio:2.25;overflow:hidden;border-radius:2px;background:#18140f}
+.cell[style]{background-image:url(art/film6.webp);background-size:201% 302%;background-repeat:no-repeat}
+.cell img{width:100%;height:100%;object-fit:cover}
+.filmLabel{margin-top:3svh}
+.filmLabel strong{font:clamp(23px,6.6cqw,32px)/1.6 wen,var(--serif)}
+.filmLabel small{font:italic 16px Georgia}
+[data-cover="4"] .sea{background-image:linear-gradient(transparent 30%,#f9edd8ba 47%,transparent 64%),var(--scene)}
+
+/* 自定义 */
+[data-cover="5"] .desk{margin:3svh auto 2svh;width:70%;background:#fffdf6;padding:9px;box-shadow:0 2px 3px #452f2140,0 5px #fffdf6,0 6px #a18c74,0 10px #fffdf6,0 12px 30px #46362445}
+.coverPhoto{width:100%;height:calc(var(--length)*.19);display:block}
+.coverPhoto img{height:100%;width:100%;object-fit:cover}
+.leaf{width:100%;padding:1.7svh 0 .5svh;position:relative;display:flex;align-items:center;flex-direction:column;gap:4px}
+.leaf:before{content:'';position:absolute;top:-8px;left:6%;right:6%;height:16px;background:repeating-linear-gradient(90deg,transparent 3%,#6b584a 3.3%,#fdf4ca 4.3%,#615246 5%,transparent 5.5% 10%)}
+.leaf b{font:normal clamp(44px,8.2svh,88px)/1 Georgia;color:var(--tone)}
+.leaf small{letter-spacing:.22em}
+.leaf strong{border-top:1px solid var(--line);width:88%;margin-top:6px;padding-top:6px}
+@media(max-height:680px){.daybook .sea header{min-height:48px}.daybook .water{margin-bottom:16px}.letterNote{padding-block:8px 10px}.woods{height:251px}.projection{margin-top:2svh}.daybook .sea .filters{min-height:36px}}
+
+
+/* 共享日记 */
+.unreadDot{color:var(--accent);font-size:.54em}
+.bookLink{display:block;margin:1em auto;text-align:center;text-underline-offset:4px}
+.written{display:block;color:var(--tone,#745332);text-align:center;margin:-6px auto 1em}
+.related button,.editSlip{font-size:15px;color:var(--tone,#745332);border-bottom:1px solid var(--line)}
+.related{display:flex;flex-direction:column;margin:10px auto}
+.related:empty{display:none}
+#sharing {margin:14px 6% 0}
+#sharing fieldset{border:1px solid var(--line);padding:8px 12px}
+#sharing label{display:inline-flex;gap:8px;align-items:center;margin:4px 18px 4px 0}
+#sharing input{accent-color:var(--tone,#745332)}
+#riddle label{display:flex;margin:12px auto}
+#riddle input{flex:1;border-bottom:1px solid var(--line);min-height:38px}
+.continuing{display:block;max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tone,#745332)}
+.datebox .by{overflow-wrap:anywhere}
+
